@@ -148,31 +148,27 @@ export const OnePageMarketingGrowth = ({ cvData, onOpenPhotoModal }) => {
         </div>
       </div>
 
-      {/* 2. Quantified Growth Metrics Ribbon */}
-      <div
-        className="p-2.5 rounded-lg mb-3 border grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"
-        style={{
-          backgroundColor: `${tokens.primaryColor}08`,
-          borderColor: `${tokens.primaryColor}25`,
-        }}
-      >
-        <div className="space-y-0.5">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Acquisition</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">+145% Organic Traffic</span>
+      {/* 2. Optional Credentials Strip (rendered only when user has certifications) */}
+      {isVisible('certifications') && certifications.length > 0 && (
+        <div
+          className="p-2 rounded-lg mb-3 border flex flex-wrap gap-3 justify-center text-center"
+          style={{
+            backgroundColor: `${tokens.primaryColor}08`,
+            borderColor: `${tokens.primaryColor}25`,
+          }}
+        >
+          {certifications.slice(0, 4).map((cert, idx) => (
+            <div key={cert.id || idx} className="px-2">
+              <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                {cert.issuer || 'Certification'}
+              </span>
+              <span className="text-xs font-extrabold text-slate-900 block truncate max-w-[160px]">
+                {cert.name}
+              </span>
+            </div>
+          ))}
         </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Revenue Impact</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">$2.8M Pipeline Closed</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Paid Efficiency</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">4.6x Blended ROAS</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">CAC / LTV</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">-38% CAC Reduction</span>
-        </div>
-      </div>
+      )}
 
       {/* 3. Main Stream */}
       <div className="space-y-3">

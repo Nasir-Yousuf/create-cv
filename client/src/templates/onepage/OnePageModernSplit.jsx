@@ -50,7 +50,7 @@ export const OnePageModernSplit = ({ cvData, onOpenPhotoModal }) => {
 
   return (
     <div
-      className="flex min-h-[1060px] bg-white leading-snug"
+      className="flex min-h-full bg-white leading-snug"
       style={{
         fontFamily: `${tokens.bodyFont}, sans-serif`,
         color: tokens.bodyColor,

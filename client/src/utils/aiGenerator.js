@@ -56,6 +56,36 @@ export const PRESET_ROLES = [
     ]
   },
   {
+    role: "Hotel & Hospitality Management",
+    category: "Hospitality & Tourism",
+    keywords: ["Front Office", "Guest Relations", "F&B Operations", "Opera PMS", "Revenue Management"],
+    bios: [
+      "Service-driven Hospitality Management professional with hands-on experience in front office operations, guest satisfaction recovery, and F&B service coordination. Committed to delivering 5-star guest experiences while optimizing occupancy and team efficiency.",
+      "Dedicated Hotel Operations Supervisor skilled in reservations, Opera PMS, VIP guest relations, and cross-departmental shift leadership. Proven ability to maintain high service standards and strong TripAdvisor/guest feedback scores.",
+      "Hospitality graduate with practical training in hotel front desk, housekeeping standards, and banquet coordination. Eager to contribute warm professionalism, cultural fluency, and operational reliability to a leading hotel brand."
+    ]
+  },
+  {
+    role: "ICT Systems & Network Engineer",
+    category: "ICT & Infrastructure",
+    keywords: ["Cisco / MikroTik", "Windows Server", "Linux", "Active Directory", "Network Security", "SLA"],
+    bios: [
+      "Reliable ICT Systems & Network Engineer experienced in enterprise LAN/WAN administration, firewall configuration, and server uptime management. Skilled in troubleshooting multi-site connectivity and supporting end-user IT operations.",
+      "Detail-oriented ICT Officer with practical expertise in Linux/Windows Server administration, Active Directory, MikroTik/Cisco routing, and backup disaster recovery. Focused on maintaining secure, high-availability infrastructure.",
+      "Systems and Network Specialist adept at hardware provisioning, VPN deployment, and IT service desk escalation. Committed to minimizing downtime and enforcing organizational cybersecurity standards."
+    ]
+  },
+  {
+    role: "Full-Stack Web Developer",
+    category: "Web Development",
+    keywords: ["React", "Next.js", "Node.js", "TypeScript", "PostgreSQL", "REST APIs"],
+    bios: [
+      "Full-Stack Web Developer experienced in building responsive, accessible web applications with React, Node.js, and SQL/NoSQL databases. Focused on clean component architecture, fast page loads, and reliable API integrations.",
+      "Frontend-focused Web Developer skilled in modern JavaScript, TypeScript, Tailwind CSS, and state management. Track record of translating product designs into production-ready, cross-browser user interfaces.",
+      "Web Application Developer proficient in REST API design, authentication, and cloud deployment workflows. Passionate about writing maintainable code and shipping user-centered web products."
+    ]
+  },
+  {
     role: "Medical & Healthcare Professional",
     category: "Healthcare",
     keywords: ["Patient Care", "Clinical Rotations", "BMDC Registered", "Emergency Medicine", "Diagnostics"],
@@ -78,7 +108,22 @@ export const generateSmartBio = (jobTitle = '', education = [], experience = [],
     return rolePreset.bios[randomIdx];
   }
 
-  if (title.includes('software') || title.includes('developer') || title.includes('engineer') || title.includes('frontend') || title.includes('backend') || title.includes('full stack')) {
+  if (title.includes('hotel') || title.includes('hospitality') || title.includes('front office') || title.includes('concierge') || title.includes('f&b') || title.includes('banquet')) {
+    const hosp = PRESET_ROLES.find((r) => r.category === 'Hospitality & Tourism');
+    if (hosp) return hosp.bios[Math.floor(Math.random() * hosp.bios.length)];
+  }
+
+  if (title.includes('ict') || title.includes('network') || title.includes('sysadmin') || title.includes('system admin') || title.includes('cyber')) {
+    const ict = PRESET_ROLES.find((r) => r.category === 'ICT & Infrastructure');
+    if (ict) return ict.bios[Math.floor(Math.random() * ict.bios.length)];
+  }
+
+  if (title.includes('web') || title.includes('frontend') || title.includes('backend') || title.includes('full-stack') || title.includes('full stack')) {
+    const web = PRESET_ROLES.find((r) => r.category === 'Web Development');
+    if (web) return web.bios[Math.floor(Math.random() * web.bios.length)];
+  }
+
+  if (title.includes('software') || title.includes('developer') || title.includes('engineer') || title.includes('programmer')) {
     const list = PRESET_ROLES[0].bios;
     return list[Math.floor(Math.random() * list.length)];
   }
@@ -118,19 +163,19 @@ export const generateSmartBio = (jobTitle = '', education = [], experience = [],
  */
 export const enhanceBulletPoint = (text, role = '') => {
   if (!text || text.trim().length < 5) {
-    return "Architected key operational processes, improving team efficiency by [X]% and reducing turn-around time by [Number] days.";
+    return "Coordinated key daily operations and team deliverables, improving service efficiency by [X]% while maintaining high quality standards.";
   }
 
   const clean = text.trim();
   const prefixes = [
-    "Spearheaded the development and deployment of ",
-    "Streamlined cross-functional workflows for ",
-    "Successfully delivered end-to-end deliverables for ",
-    "Analyzed, optimized, and maintained core infrastructure for "
+    "Led and coordinated ",
+    "Streamlined daily workflows for ",
+    "Successfully delivered ",
+    "Managed and improved "
   ];
 
   const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
-  return `${prefix}${clean.charAt(0).toLowerCase() + clean.slice(1)}, improving efficiency by [X]% and reducing turnaround time by [Number] days.`;
+  return `${prefix}${clean.charAt(0).toLowerCase() + clean.slice(1)}, achieving measurable improvements in quality and turnaround time.`;
 };
 
 /**

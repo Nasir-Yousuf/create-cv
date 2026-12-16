@@ -134,33 +134,27 @@ export const OnePageSkilledTradePro = ({ cvData, onOpenPhotoModal }) => {
         </div>
       </div>
 
-      {/* 2. Availability, Safety & Licensing Quick-Facts Ribbon */}
-      <div
-        className="p-2.5 rounded-lg mb-3 border grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"
-        style={{
-          backgroundColor: `${tokens.primaryColor}08`,
-          borderColor: `${tokens.primaryColor}25`,
-        }}
-      >
-        <div className="space-y-0.5">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Availability</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">Immediate / Flexible Shifts</span>
+      {/* 2. Trade Certifications Strip (rendered only when user has certifications) */}
+      {isVisible('certifications') && certifications.length > 0 && (
+        <div
+          className="p-2 rounded-lg mb-3 border flex flex-wrap gap-3 justify-center text-center"
+          style={{
+            backgroundColor: `${tokens.primaryColor}08`,
+            borderColor: `${tokens.primaryColor}25`,
+          }}
+        >
+          {certifications.slice(0, 4).map((cert, idx) => (
+            <div key={cert.id || idx} className="px-2">
+              <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                {cert.issuer || 'Trade License'}
+              </span>
+              <span className="text-xs font-bold text-slate-900 block truncate max-w-[160px]">
+                {cert.name}
+              </span>
+            </div>
+          ))}
         </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Licensure / Trade</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">
-            {certifications[0]?.name || 'Licensed Trade Professional'}
-          </span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Safety & Compliance</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">OSHA / First Aid Certified</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Driving / Mobility</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">Clean Driving Record</span>
-        </div>
-      </div>
+      )}
 
       {/* 3. Main Stream */}
       <div className="space-y-3">

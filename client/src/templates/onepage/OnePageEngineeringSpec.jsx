@@ -151,33 +151,27 @@ export const OnePageEngineeringSpec = ({ cvData, onOpenPhotoModal }) => {
         </div>
       </div>
 
-      {/* 2. Technical Blueprint Spec Bar */}
-      <div
-        className="p-2.5 rounded-lg mb-3 border grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono"
-        style={{
-          backgroundColor: `${tokens.primaryColor}08`,
-          borderColor: `${tokens.primaryColor}25`,
-        }}
-      >
-        <div className="space-y-0.5">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Engineering Codes</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">BNBC / ACI / IEEE</span>
+      {/* 2. Engineering Licenses & Certifications Strip (rendered only when present) */}
+      {isVisible('certifications') && certifications.length > 0 && (
+        <div
+          className="p-2 rounded-lg mb-3 border flex flex-wrap gap-3 justify-center text-center"
+          style={{
+            backgroundColor: `${tokens.primaryColor}08`,
+            borderColor: `${tokens.primaryColor}25`,
+          }}
+        >
+          {certifications.slice(0, 4).map((cert, idx) => (
+            <div key={cert.id || idx} className="px-2">
+              <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                {cert.issuer || 'Certification'}
+              </span>
+              <span className="text-xs font-bold text-slate-900 block truncate max-w-[160px]">
+                {cert.name}
+              </span>
+            </div>
+          ))}
         </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">CAD / Modeling</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">AutoCAD / Revit / ETABS</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Project Delivery</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">Primavera P6 / Site QC</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Licensure</span>
-          <span className="text-xs font-bold text-slate-900 block truncate">
-            {certifications[0]?.name || 'IEB Member / FE Exam'}
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* 3. Main Stream */}
       <div className="space-y-3">

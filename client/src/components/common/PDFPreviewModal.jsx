@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, Download, FileText, ExternalLink, RefreshCw, CheckCircle2 } from 'lucide-react';
+import React, { useRef } from 'react';
+import { X, Download, FileText, ExternalLink, CheckCircle2, Printer } from 'lucide-react';
 
 export const PDFPreviewModal = ({
   isOpen,
@@ -9,7 +9,17 @@ export const PDFPreviewModal = ({
   onDownload,
   isDownloading = false,
 }) => {
+  const iframeRef = useRef(null);
   if (!isOpen || !pdfUrl) return null;
+
+  const handlePrint = () => {
+    try {
+      iframeRef.current?.contentWindow?.focus();
+      iframeRef.current?.contentWindow?.print();
+    } catch {
+      window.open(pdfUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
 
   return (
     <div
@@ -42,6 +52,15 @@ export const PDFPreviewModal = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={handlePrint}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition-all cursor-pointer"
+              title="Print PDF"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Print</span>
+            </button>
+            <button
+              type="button"
               onClick={onDownload}
               disabled={isDownloading}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm hover:shadow active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
@@ -63,6 +82,7 @@ export const PDFPreviewModal = ({
         {/* Embedded PDF Viewer */}
         <div className="flex-1 bg-slate-100 dark:bg-slate-950 p-2 sm:p-4 overflow-hidden flex items-center justify-center">
           <iframe
+            ref={iframeRef}
             src={`${pdfUrl}#toolbar=0&navpanes=0`}
             title="Generated PDF Preview"
             className="w-full h-full rounded-xl bg-white shadow-lg border border-slate-200 dark:border-slate-800"

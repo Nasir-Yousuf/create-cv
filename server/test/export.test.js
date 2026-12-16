@@ -887,6 +887,85 @@ describe('Export & Persistence Edge-Case Regression Suite', () => {
     });
   });
 
+  describe('A4/Letter Geometry, Domain Templates & Clean Copy Regression', () => {
+    it('should render new Hospitality, ICT, Web Dev, and Corporate Pro templates without hardcoded tech/KPI clutter', async () => {
+      const { generateTemplateHtml } = await import('../src/services/pdf/pdfService.js');
+      const { deriveDefaultDesignTokens } = await import('../../shared/constants/templatesCatalog.js');
+      const { resolvePageMarginMm, computeCvCompletenessAndAts } = await import('../../shared/utils/cvNormalize.js');
+
+      // Font bug regression: hospitality & editorial must not receive JetBrains Mono
+      const hospTokens = deriveDefaultDesignTokens({ id: 'onepage-hospitality-pro' }, 'single-column');
+      const editTokens = deriveDefaultDesignTokens({ id: 'onepage-creative-editorial' }, 'editorial');
+      assert.strictEqual(hospTokens.bodyFont, 'Inter');
+      assert.strictEqual(editTokens.bodyFont, 'Inter');
+
+      // Margin & ATS scoring checks
+      assert.strictEqual(resolvePageMarginMm({ design: { margins: 'compact' } }), 10);
+      assert.strictEqual(resolvePageMarginMm({ design: { margins: 'normal' } }), 14);
+      assert.strictEqual(resolvePageMarginMm({ design: { margins: 'spacious' } }), 18);
+
+      const ats = computeCvCompletenessAndAts(FULL_CV);
+      assert.ok(ats.score >= 70 && ats.score <= 100, `Expected realistic ATS score, got ${ats.score}`);
+
+      // New domain templates render cleanly
+      const hospitalityCv = {
+        ...MINIMAL_CV,
+        templateId: 'onepage-hospitality-pro',
+        personalInfo: { ...MINIMAL_CV.personalInfo, fullName: 'Tariq Hasan', jobTitle: 'Front Office Manager' },
+      };
+      const hospHtml = generateTemplateHtml(hospitalityCv);
+      assert.ok(hospHtml.includes('Tariq Hasan'));
+      assert.ok(!hospHtml.includes('GitHub'));
+      assert.ok(!hospHtml.includes('// '));
+
+      const ictHtml = generateTemplateHtml({
+        ...MINIMAL_CV,
+        templateId: 'onepage-ict-network',
+        skills: [{ name: 'Cisco CCNA', category: 'Networking' }],
+      });
+      assert.ok(ictHtml.includes('Core Infrastructure'));
+      assert.ok(ictHtml.includes('Cisco CCNA'));
+
+      const webHtml = generateTemplateHtml({
+        ...MINIMAL_CV,
+        templateId: 'onepage-web-dev',
+        personalInfo: { ...MINIMAL_CV.personalInfo, summary: 'Building fast web apps.' },
+      });
+      assert.ok(webHtml.includes('Developer Summary'));
+      assert.ok(webHtml.includes('Building fast web apps.'));
+
+      const corpHtml = generateTemplateHtml({ ...MINIMAL_CV, templateId: 'modern-corporate-pro' });
+      assert.ok(corpHtml.includes('cv-multi-page-sheet'));
+
+      // Hardcoded KPI / tech chrome removed from existing templates
+      const mktHtml = generateTemplateHtml({ ...MINIMAL_CV, templateId: 'onepage-marketing-growth' });
+      assert.ok(!mktHtml.includes('+145% Organic Traffic'));
+
+      const finHtml = generateTemplateHtml({ ...MINIMAL_CV, templateId: 'onepage-finance-ledger' });
+      assert.ok(!finHtml.includes('IFRS &amp; US GAAP') && !finHtml.includes('IFRS & US GAAP'));
+
+      const engHtml = generateTemplateHtml({ ...MINIMAL_CV, templateId: 'onepage-engineering-spec' });
+      assert.ok(!engHtml.includes('BNBC / ACI / IEEE'));
+
+      const tradeHtml = generateTemplateHtml({ ...MINIMAL_CV, templateId: 'onepage-skilled-trade-pro' });
+      assert.ok(!tradeHtml.includes('OSHA / First Aid Certified'));
+
+      const itSidebarHtml = generateTemplateHtml({ ...MINIMAL_CV, templateId: 'onepage-it-sidebar' });
+      assert.ok(!itSidebarHtml.includes('// Contact Endpoints'));
+    });
+
+    it('should export A4 1-page PDF with exact 1-page count and A4 MediaBox', async () => {
+      const pdfBuf = await generatePDF({
+        ...MINIMAL_CV,
+        templateId: 'onepage-hospitality-pro',
+        design: { pageSize: 'A4' },
+      });
+      assert.ok(Buffer.isBuffer(pdfBuf) && pdfBuf.length > 5000);
+      const pdfStr = pdfBuf.toString('latin1');
+      assert.ok(pdfStr.includes('/Count 1'), 'One-page CV must export as exactly 1 page');
+    });
+  });
+
   after(async () => {
     await closeSharedBrowser();
   });

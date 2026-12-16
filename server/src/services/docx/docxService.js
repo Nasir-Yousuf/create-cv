@@ -18,6 +18,7 @@ import {
   toDocxHex,
   stripXmlUnsafeChars,
   detectImageFormatFromBytes,
+  resolvePageMarginMm,
 } from '../../../../shared/utils/cvNormalize.js';
 
 /**
@@ -927,7 +928,8 @@ export const generateDOCX = async (rawCvData) => {
     }
   }
 
-  // Construct Document with accurate page dimensions
+  // Construct Document with accurate page dimensions & user-selected printer margins
+  const marginDxa = Math.round(resolvePageMarginMm(cvData) * 56.6929);
   const doc = new Document({
     sections: [
       {
@@ -938,10 +940,10 @@ export const generateDOCX = async (rawCvData) => {
               height: isLetter ? 15840 : 16838,
             },
             margin: {
-              top: 864, // 0.6 inch
-              bottom: 864,
-              left: 864,
-              right: 864,
+              top: marginDxa,
+              bottom: marginDxa,
+              left: marginDxa,
+              right: marginDxa,
             },
           },
         },

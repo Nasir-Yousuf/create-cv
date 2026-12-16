@@ -9,7 +9,7 @@ import {
   getDynamicCategories,
   TEMPLATE_ALIAS_COLORS,
 } from '@shared/constants/cvDefaults.js';
-import { normalizeCvData } from '@shared/utils/cvNormalize.js';
+import { normalizeCvData, resolvePageMarginMm } from '@shared/utils/cvNormalize.js';
 import {
   resolveDesignTokens,
   getSectionVisibility,
@@ -36,6 +36,7 @@ import { OceanSplit } from './OceanSplit';
 import { LinearDark } from './LinearDark';
 import { ATSClassic } from './ATSClassic';
 import { AcademicMultiPageCV } from './AcademicMultiPageCV';
+import { ModernCorporatePro } from './ModernCorporatePro';
 
 // Legacy Base Templates (kept internally for backward-compatibility fallback if ever needed)
 import { ModernBlue } from './ModernBlue';
@@ -61,6 +62,9 @@ import { OnePageFinanceLedger } from './onepage/OnePageFinanceLedger';
 import { OnePageEngineeringSpec } from './onepage/OnePageEngineeringSpec';
 import { OnePageMarketingGrowth } from './onepage/OnePageMarketingGrowth';
 import { OnePageSkilledTradePro } from './onepage/OnePageSkilledTradePro';
+import { OnePageHospitalityPro } from './onepage/OnePageHospitalityPro';
+import { OnePageICTNetwork } from './onepage/OnePageICTNetwork';
+import { OnePageWebDev } from './onepage/OnePageWebDev';
 
 export const TEMPLATE_COMPONENTS = {
   // Dedicated One-Page Collection (10 Distinct Core Designs)
@@ -81,14 +85,18 @@ export const TEMPLATE_COMPONENTS = {
   'onepage-engineering-spec': OnePageEngineeringSpec,
   'onepage-marketing-growth': OnePageMarketingGrowth,
   'onepage-skilled-trade-pro': OnePageSkilledTradePro,
+  'onepage-hospitality-pro': OnePageHospitalityPro,
+  'onepage-ict-network': OnePageICTNetwork,
+  'onepage-web-dev': OnePageWebDev,
 
-  // Multiple-Page Collection (6 Distinct Detailed Designs)
+  // Multiple-Page Collection (7 Distinct Detailed Designs)
   'bd-corporate-standard': BangladeshStandard,
   'executive-slate': ExecutiveSlate,
   'ocean-split': OceanSplit,
   'linear-dark': LinearDark,
   'ats-classic': ATSClassic,
   'academic-multipage-cv': AcademicMultiPageCV,
+  'modern-corporate-pro': ModernCorporatePro,
 
   // Internal legacy references (if referenced explicitly)
   'legacy-modern-blue': ModernBlue,
@@ -128,14 +136,18 @@ export const RenderCVTemplate = ({ cvData, scale = 1, onOpenPhotoModal }) => {
     appliedAccent = templateAccent || templateColor;
   }
 
+  const pageMode = safeCvData?.design?.pageMode || 'auto';
   const isOnePage =
-    cvData?.isOnePage !== undefined
-      ? Boolean(cvData.isOnePage)
-      : Boolean(
-          templateMeta?.isOnePage ||
-            cvData?.category === 'One-Page CVs' ||
-            templateMeta?.categories?.includes('One-Page CVs')
-        );
+    pageMode === 'multipage'
+      ? false
+      : cvData?.isOnePage !== undefined
+        ? Boolean(cvData.isOnePage)
+        : Boolean(
+            templateMeta?.isOnePage ||
+              cvData?.category === 'One-Page CVs' ||
+              templateMeta?.categories?.includes('One-Page CVs')
+          );
+  const pageMarginMm = resolvePageMarginMm(safeCvData);
 
   const designTokens = resolveDesignTokens(
     {
@@ -227,6 +239,9 @@ export const RenderCVTemplate = ({ cvData, scale = 1, onOpenPhotoModal }) => {
           '--cv-body-font': designTokens.bodyFont,
           '--cv-font-size': fontSizeCss,
           '--cv-line-spacing': lineSpacingCss,
+          '--cv-line-height': lineSpacingCss,
+          '--cv-page-margin': `${pageMarginMm}mm`,
+          '--cv-font-scale': '1',
           '--cv-section-spacing': `${designTokens.sectionSpacing || 14}px`,
           '--cv-item-spacing': `${designTokens.itemSpacing || 10}px`,
           '--cv-divider-thickness': `${designTokens.dividerThickness || 1}px`,

@@ -58,7 +58,7 @@ export const OnePageTechGrid = ({ cvData, onOpenPhotoModal }) => {
 
   return (
     <div
-      className="bg-white leading-snug min-h-[1060px]"
+      className="bg-white leading-snug min-h-full"
       style={{
         fontFamily: `${tokens.bodyFont}, sans-serif`,
         color: tokens.bodyColor,
@@ -166,7 +166,7 @@ export const OnePageTechGrid = ({ cvData, onOpenPhotoModal }) => {
               className="text-[10px] font-extrabold uppercase tracking-wider mb-1.5 font-mono"
               style={{ color: tokens.primaryColor }}
             >
-              // Technical Stack Matrix
+              Technical Stack Matrix
             </h2>
             <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[10.5px]">
               {Object.entries(groupedSkills).map(([cat, names]) => (

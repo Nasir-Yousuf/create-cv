@@ -1303,7 +1303,7 @@ const RAW_TEMPLATES_REGISTRY = [
     "thumbnailColor": "#15803d",
     "accentColor": "#22c55e",
     "photoFormat": "circle",
-    "layoutArchitecture": "onepage-tech-grid",
+    "layoutArchitecture": "onepage-marketing-growth",
     "features": [
       "Organic Traffic Trajectory",
       "Technical SEO Toolset",
@@ -1559,12 +1559,12 @@ const RAW_TEMPLATES_REGISTRY = [
     "thumbnailColor": "#334155",
     "accentColor": "#64748b",
     "photoFormat": "square",
-    "layoutArchitecture": "onepage-tech-grid",
+    "layoutArchitecture": "onepage-executive-brief",
     "features": [
       "SLA & On-Time Delivery KPIs",
       "Warehouse Capacity Metrics",
       "Lean Six Sigma Principles",
-      "Structured Tech Flow"
+      "Executive Operations Layout"
     ],
     "pageGuidance": {
       "recommendedMaxWords": 440,
@@ -1591,7 +1591,7 @@ const RAW_TEMPLATES_REGISTRY = [
     "thumbnailColor": "#0f766e",
     "accentColor": "#14b8a6",
     "photoFormat": "circle",
-    "layoutArchitecture": "onepage-modern-split",
+    "layoutArchitecture": "onepage-executive-brief",
     "features": [
       "Procurement Cost Savings",
       "Vendor Scorecard Management",
@@ -5018,7 +5018,7 @@ const RAW_TEMPLATES_REGISTRY = [
     "thumbnailColor": "#b45309",
     "accentColor": "#f59e0b",
     "photoFormat": "portrait",
-    "layoutArchitecture": "onepage-modern-split",
+    "layoutArchitecture": "onepage-hospitality-pro",
     "features": [
       "5-Star Luxury Brand Standards",
       "Banquet & F&B Revenue Targets",
@@ -5361,6 +5361,139 @@ const RAW_TEMPLATES_REGISTRY = [
       "maxBulletsPerRole": 3,
       "tip": "Designed to fit cleanly on one single page. Focus on high-impact summary and key achievements."
     }
+  },
+  {
+    "id": "onepage-hospitality-pro",
+    "name": "Hotel & Hospitality Management 1-Page",
+    "category": "One-Page CVs",
+    "categories": [
+      "One-Page CVs",
+      "Business and Management",
+      "International Standard",
+      "Experienced Professionals"
+    ],
+    "isOnePage": true,
+    "isFeatured": true,
+    "description": "Tailored for hotel general managers, front office supervisors, F&B directors, and hospitality graduates. Warm editorial layout with guest service, revenue, and language highlights—zero tech clutter.",
+    "badge": "Hospitality Pro",
+    "isPremium": false,
+    "thumbnailColor": "#92400e",
+    "accentColor": "#d97706",
+    "photoFormat": "portrait",
+    "layoutArchitecture": "onepage-hospitality-pro",
+    "features": [
+      "Guest Service & Operations Focus",
+      "F&B & Front Office Highlights",
+      "Languages & Certifications Strip",
+      "Printer-Ready A4 Layout"
+    ],
+    "pageGuidance": {
+      "recommendedMaxWords": 430,
+      "maxExperienceItems": 3,
+      "maxEducationItems": 2,
+      "maxBulletsPerRole": 3,
+      "tip": "Highlight guest satisfaction, occupancy/RevPAR impact, team leadership, and service certifications."
+    }
+  },
+  {
+    "id": "onepage-ict-network",
+    "name": "ICT Systems & Network Engineer 1-Page",
+    "category": "One-Page CVs",
+    "categories": [
+      "One-Page CVs",
+      "IT and Software Engineering",
+      "Technology",
+      "Engineering"
+    ],
+    "isOnePage": true,
+    "isFeatured": true,
+    "description": "Built for ICT officers, network administrators, sysadmins, and cybersecurity specialists. Highlights infrastructure, Cisco/MikroTik/Windows Server stack, and vendor certifications.",
+    "badge": "ICT & Network",
+    "isPremium": false,
+    "thumbnailColor": "#0f766e",
+    "accentColor": "#0284c7",
+    "photoFormat": "none",
+    "layoutArchitecture": "onepage-ict-network",
+    "features": [
+      "Infrastructure & Network Stack",
+      "Vendor Certifications Matrix",
+      "Uptime & Security Achievements",
+      "ATS-Friendly Single A4"
+    ],
+    "pageGuidance": {
+      "recommendedMaxWords": 460,
+      "maxExperienceItems": 3,
+      "maxEducationItems": 2,
+      "maxBulletsPerRole": 3,
+      "tip": "Lead with your core infrastructure stack, CCNA/CompTIA/AWS certifications, and measurable uptime/SLA impact."
+    }
+  },
+  {
+    "id": "onepage-web-dev",
+    "name": "Full-Stack Web Developer 1-Page",
+    "category": "One-Page CVs",
+    "categories": [
+      "One-Page CVs",
+      "IT and Software Engineering",
+      "Technology",
+      "Modern"
+    ],
+    "isOnePage": true,
+    "isFeatured": true,
+    "description": "Clean ATS-safe single-page CV for frontend, backend, and full-stack web developers. Showcases production apps, GitHub/portfolio links, and categorized tech stack.",
+    "badge": "Web Dev 1P",
+    "isPremium": false,
+    "thumbnailColor": "#2563eb",
+    "accentColor": "#4f46e5",
+    "photoFormat": "none",
+    "layoutArchitecture": "onepage-web-dev",
+    "features": [
+      "Categorized Web Stack",
+      "Live Projects & GitHub Links",
+      "Clean ATS-Parseable Hierarchy",
+      "Single-Page A4 Precision"
+    ],
+    "pageGuidance": {
+      "recommendedMaxWords": 460,
+      "maxExperienceItems": 3,
+      "maxEducationItems": 2,
+      "maxBulletsPerRole": 3,
+      "tip": "Pair production metrics with live project URLs and keep your stack grouped by Frontend, Backend, and DevOps."
+    }
+  },
+  {
+    "id": "modern-corporate-pro",
+    "name": "Modern Corporate Professional (Multi-Page)",
+    "category": "Multiple-Page CVs",
+    "categories": [
+      "Multiple-Page CVs",
+      "Corporate",
+      "Business and Management",
+      "International Standard",
+      "Experienced Professionals"
+    ],
+    "isOnePage": false,
+    "isFeatured": true,
+    "description": "Polished multi-page A4 CV for senior corporate, management, finance, and operations professionals. Clean page-break safe blocks with optional photo and structured competency grid.",
+    "badge": "Corporate Pro",
+    "isPremium": false,
+    "thumbnailColor": "#1e3a8a",
+    "accentColor": "#3b82f6",
+    "photoFormat": "square",
+    "layoutArchitecture": "modern-corporate-pro",
+    "features": [
+      "Multi-Page Print-Safe Margins",
+      "Executive Competency Grid",
+      "Clean ATS-Friendly Typography",
+      "A4 & US Letter Ready"
+    ],
+    "pageGuidance": {
+      "recommendedMaxWords": 750,
+      "maxExperienceItems": 6,
+      "maxEducationItems": 3,
+      "maxBulletsPerRole": 4,
+      "tip": "Ideal for 4+ years of experience. Uses real A4 print margins and never splits roles awkwardly across pages."
+    }
   }
 ];
 
@@ -5464,6 +5597,7 @@ export const TEMPLATE_ALIAS_COLORS = {
 
 export const TEMPLATE_CATEGORIES = [
   "All Templates",
+  "One-Page CVs",
   "Bangladesh CVs",
   "International Standard",
   "Modern",
@@ -5860,7 +5994,7 @@ export const deriveDefaultDesignTokens = (t, layoutType) => {
   const primary = t.thumbnailColor || '#2563eb';
   const accent = t.accentColor || primary;
   const isAcademic = layoutType === 'academic' || id.includes('academic');
-  const isTech = id.includes('tech') || id.includes('dev') || id.includes('cloud') || id.includes('it');
+  const isTech = /(^|[-_])(tech|dev|cloud|it|ict|software|network|cyber|stack)($|[-_])/.test(id);
   const isExecutive = layoutType === 'editorial' || id.includes('executive');
 
   const headingFont = isAcademic ? 'Lora' : isExecutive ? 'Merriweather' : 'Plus Jakarta Sans';
@@ -5881,6 +6015,7 @@ export const deriveDefaultDesignTokens = (t, layoutType) => {
     sectionSpacing: 14,
     itemSpacing: 10,
     pageMargin: 24,
+    margins: 'normal',
     dividerThickness: 1,
     columnRatio:
       layoutType === 'two-column-left'

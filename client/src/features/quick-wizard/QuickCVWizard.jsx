@@ -20,6 +20,7 @@ import {
   TEMPLATES_REGISTRY,
   TEMPLATE_CATEGORIES,
   INITIAL_CV_DATA,
+  BLANK_CV_DATA,
   FRESHER_ONE_PAGE_CV,
   TAHMIDUR_RAHMAN_CV,
   DANIEL_CARTER_CV,
@@ -28,12 +29,15 @@ import {
 } from "@shared/constants/cvDefaults.js";
 import {
   PERSONA_PRESETS,
+  QUICK_SKILLS_BY_PERSONA,
   getPersonaById,
+  resolvePersonaForTemplate,
   isSectionSuggestedForPersona,
 } from "@shared/constants/personaPresets.js";
 import { RenderCVTemplate } from "../../templates";
 import { showToast } from "../../store/uiSlice";
 import templateService from "../../services/templateService";
+import exportService from "../../services/exportService";
 import { runProtectedExport } from "../../utils/runProtectedExport";
 import { analyzeOnePageFit } from "../../utils/onePageFit";
 import { stripTransientCvMeta } from "@shared/utils/cvNormalize.js";
@@ -48,6 +52,7 @@ import {
   Sparkles,
   Camera,
   Download,
+  Printer,
   FileText,
   Sliders,
   Check,
@@ -194,60 +199,13 @@ const FRESHER_SAMPLE = {
 };
 
 const BLANK_SAMPLE = {
-  ...INITIAL_CV_DATA,
+  ...BLANK_CV_DATA,
   title: "My Professional Resume",
   personalInfo: {
-    fullName: "",
-    jobTitle: "",
-    email: "",
+    ...BLANK_CV_DATA.personalInfo,
     phone: "+880 ",
     location: "Dhaka, Bangladesh",
-    website: "",
-    linkedin: "",
-    github: "",
-    photo: null,
-    photoStyle: "portrait",
-    summary: "",
   },
-  personalDetails: {
-    fatherName: "",
-    motherName: "",
-    dob: "",
-    gender: "Male",
-    maritalStatus: "Single",
-    nationality: "Bangladeshi",
-    nid: "",
-    religion: "Islam",
-    bloodGroup: "B+",
-    permanentAddress: "",
-    presentAddress: "",
-  },
-  education: [
-    {
-      id: "edu-b1",
-      institution: "",
-      degree: "",
-      fieldOfStudy: "",
-      startDate: "",
-      endDate: "",
-      grade: "",
-      description: "",
-    },
-  ],
-  experience: [
-    {
-      id: "exp-b1",
-      jobTitle: "",
-      company: "",
-      location: "",
-      startDate: "",
-      endDate: "",
-      current: true,
-      description: "",
-      highlights: [],
-    },
-  ],
-  skills: [],
 };
 
 export const QuickCVWizard = () => {
@@ -374,8 +332,8 @@ export const QuickCVWizard = () => {
     return val;
   };
 
-  // Get complete, rich CV Data for template preview card or export
-  const getTemplateCVData = (template) => {
+  // Get clean CV Data for template preview card or export without injecting ghost sample sections
+  const getTemplateCVData = (template, { forPreviewOnly = false } = {}) => {
     if (!template) return cvData;
     const isOnePage = template.isOnePage !== false;
     const isBD =
@@ -384,124 +342,55 @@ export const QuickCVWizard = () => {
       template.id?.startsWith("bd-") ||
       template.id === "onepage-bd-compact";
 
+    const userPersonalInfo = { ...cvData.personalInfo };
+    const hasUserEnteredData = Boolean(
+      (userPersonalInfo.fullName && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.fullName)) ||
+        (userPersonalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.jobTitle)) ||
+        (userPersonalInfo.email && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.email)) ||
+        (userPersonalInfo.summary && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.summary)) ||
+        (cvData.experience || []).some(
+          (e) =>
+            (e.jobTitle && !SAMPLE_DUMMY_STRINGS.has(e.jobTitle)) ||
+            (e.company && !SAMPLE_DUMMY_STRINGS.has(e.company)),
+        ) ||
+        (cvData.education || []).some(
+          (e) =>
+            (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
+            (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution)),
+        ) ||
+        (cvData.skills || []).length > 0 ||
+        (cvData.projects || []).length > 0 ||
+        (cvData.certifications || []).length > 0,
+    );
+
+    if (hasUserEnteredData || !forPreviewOnly) {
+      return stripTransientCvMeta({
+        ...cvData,
+        templateId: template.id,
+        design: {
+          ...cvData.design,
+          primaryColor:
+            template.thumbnailColor ||
+            cvData.design?.primaryColor ||
+            "#2563eb",
+          accentColor:
+            template.accentColor ||
+            cvData.design?.accentColor ||
+            template.thumbnailColor ||
+            "#2563eb",
+        },
+      });
+    }
+
     const fallback = isOnePage
       ? FRESHER_ONE_PAGE_CV
       : isBD
         ? TAHMIDUR_RAHMAN_CV
         : DANIEL_CARTER_CV;
 
-    const userPersonalInfo = { ...cvData.personalInfo };
-    const userPersonalDetails = { ...cvData.personalDetails };
-
     return stripTransientCvMeta({
       ...fallback,
-      ...cvData,
       templateId: template.id,
-      personalInfo: {
-        ...fallback.personalInfo,
-        ...userPersonalInfo,
-        fullName:
-          userPersonalInfo.fullName && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.fullName)
-            ? userPersonalInfo.fullName
-            : fallback.personalInfo.fullName,
-        jobTitle:
-          userPersonalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.jobTitle)
-            ? userPersonalInfo.jobTitle
-            : fallback.personalInfo.jobTitle,
-        email:
-          userPersonalInfo.email && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.email)
-            ? userPersonalInfo.email
-            : fallback.personalInfo.email,
-        phone:
-          userPersonalInfo.phone && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.phone)
-            ? userPersonalInfo.phone
-            : fallback.personalInfo.phone,
-        location:
-          userPersonalInfo.location && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.location)
-            ? userPersonalInfo.location
-            : fallback.personalInfo.location,
-        summary:
-          userPersonalInfo.summary && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.summary)
-            ? userPersonalInfo.summary
-            : fallback.personalInfo.summary,
-        photo: userPersonalInfo.photo || fallback.personalInfo.photo,
-        linkedin:
-          userPersonalInfo.linkedin && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.linkedin)
-            ? userPersonalInfo.linkedin
-            : fallback.personalInfo.linkedin,
-      },
-      personalDetails: {
-        ...fallback.personalDetails,
-        ...userPersonalDetails,
-        fatherName:
-          userPersonalDetails.fatherName && !SAMPLE_DUMMY_STRINGS.has(userPersonalDetails.fatherName)
-            ? userPersonalDetails.fatherName
-            : fallback.personalDetails?.fatherName,
-        motherName:
-          userPersonalDetails.motherName && !SAMPLE_DUMMY_STRINGS.has(userPersonalDetails.motherName)
-            ? userPersonalDetails.motherName
-            : fallback.personalDetails?.motherName,
-        nid:
-          userPersonalDetails.nid && !SAMPLE_DUMMY_STRINGS.has(userPersonalDetails.nid)
-            ? userPersonalDetails.nid
-            : fallback.personalDetails?.nid,
-        dob:
-          userPersonalDetails.dob && !SAMPLE_DUMMY_STRINGS.has(userPersonalDetails.dob)
-            ? userPersonalDetails.dob
-            : fallback.personalDetails?.dob,
-        permanentAddress:
-          userPersonalDetails.permanentAddress && !SAMPLE_DUMMY_STRINGS.has(userPersonalDetails.permanentAddress)
-            ? userPersonalDetails.permanentAddress
-            : fallback.personalDetails?.permanentAddress,
-        presentAddress:
-          userPersonalDetails.presentAddress && !SAMPLE_DUMMY_STRINGS.has(userPersonalDetails.presentAddress)
-            ? userPersonalDetails.presentAddress
-            : fallback.personalDetails?.presentAddress,
-      },
-      experience:
-        cvData.experience &&
-        cvData.experience.length > 0 &&
-        cvData.experience.some(
-          (e) =>
-            (e.jobTitle && !SAMPLE_DUMMY_STRINGS.has(e.jobTitle)) ||
-            (e.company && !SAMPLE_DUMMY_STRINGS.has(e.company)),
-        )
-          ? cvData.experience
-          : fallback.experience,
-      education:
-        cvData.education &&
-        cvData.education.length > 0 &&
-        cvData.education.some(
-          (e) =>
-            (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
-            (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution)),
-        )
-          ? cvData.education
-          : fallback.education,
-      skills:
-        cvData.skills && cvData.skills.length > 0
-          ? cvData.skills
-          : fallback.skills,
-      projects:
-        cvData.projects && cvData.projects.length > 0
-          ? cvData.projects
-          : fallback.projects,
-      certifications:
-        cvData.certifications && cvData.certifications.length > 0
-          ? cvData.certifications
-          : fallback.certifications,
-      languages:
-        cvData.languages && cvData.languages.length > 0
-          ? cvData.languages
-          : fallback.languages,
-      references:
-        cvData.references && cvData.references.length > 0
-          ? cvData.references
-          : fallback.references,
-      declaration:
-        cvData.declaration?.signedBy && !SAMPLE_DUMMY_STRINGS.has(cvData.declaration.signedBy)
-          ? cvData.declaration
-          : fallback.declaration,
       design: {
         ...fallback.design,
         ...cvData.design,
@@ -659,19 +548,21 @@ export const QuickCVWizard = () => {
     navigate("/builder");
   };
 
-  // Popular quick skill suggestions
-  const QUICK_SKILLS = [
-    "MS Office (Word, Excel)",
-    "English Communication",
-    "JavaScript",
-    "React",
-    "Python",
-    "Node.js",
-    "Financial Analysis",
-    "Project Management",
-    "Data Analysis",
-    "Team Leadership",
-  ];
+  const handlePrintTemplate = async (template) => {
+    const targetCVData = getTemplateCVData(template);
+    const elementId = `preview-sheet-${template.id}`;
+    await exportService.printDocument(targetCVData, "", elementId);
+  };
+
+  // Popular quick skill suggestions adapted dynamically to user's selected domain/persona
+  const activePersonaKey =
+    cvData?.profileType ||
+    resolvePersonaForTemplate({ id: cvData?.templateId || "" }) ||
+    "general";
+  const QUICK_SKILLS =
+    QUICK_SKILLS_BY_PERSONA[activePersonaKey] ||
+    QUICK_SKILLS_BY_PERSONA.general ||
+    [];
 
   const handleToggleQuickSkill = (skillName) => {
     const exists = skills.some(
@@ -1663,6 +1554,83 @@ export const QuickCVWizard = () => {
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
                 One-Page templates fit crisp A4 layouts by default. Switch to Multiple-Page CVs anytime if you have extensive career history.
               </p>
+
+              {/* Paper Size, Printer Margins & Page Mode Controls */}
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch(
+                        setCVData({
+                          ...cvData,
+                          design: { ...cvData.design, pageSize: "A4" },
+                        }),
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-md transition-colors ${
+                      (cvData.design?.pageSize || "A4") === "A4"
+                        ? "bg-blue-600 text-white"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                    }`}
+                  >
+                    A4 (210×297mm)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dispatch(
+                        setCVData({
+                          ...cvData,
+                          design: { ...cvData.design, pageSize: "Letter" },
+                        }),
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-md transition-colors ${
+                      cvData.design?.pageSize === "Letter"
+                        ? "bg-blue-600 text-white"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                    }`}
+                  >
+                    US Letter
+                  </button>
+                </div>
+
+                <select
+                  value={cvData.design?.margins || "normal"}
+                  onChange={(e) =>
+                    dispatch(
+                      setCVData({
+                        ...cvData,
+                        design: { ...cvData.design, margins: e.target.value },
+                      }),
+                    )
+                  }
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+                  title="Printer-safe page margins for multi-page PDF/Print"
+                >
+                  <option value="compact">Margins: Compact (10mm)</option>
+                  <option value="normal">Margins: Standard (14mm)</option>
+                  <option value="spacious">Margins: Spacious (18mm)</option>
+                </select>
+
+                <select
+                  value={cvData.design?.pageMode || "auto"}
+                  onChange={(e) =>
+                    dispatch(
+                      setCVData({
+                        ...cvData,
+                        design: { ...cvData.design, pageMode: e.target.value },
+                      }),
+                    )
+                  }
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-300"
+                  title="Control 1-page auto-fit or multi-page flow"
+                >
+                  <option value="auto">Page Mode: Template Default</option>
+                  <option value="multipage">Page Mode: Allow Multi-Page</option>
+                </select>
+              </div>
             </div>
 
             {activeCategory !== "Multiple-Page CVs" &&
@@ -1718,7 +1686,7 @@ export const QuickCVWizard = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {displayedTemplates.map((template) => {
             const isDownloadingThis = downloadingTemplateId === template.id;
-            const templateCVData = getTemplateCVData(template);
+            const templateCVData = getTemplateCVData(template, { forPreviewOnly: true });
 
             return (
               <div
@@ -1778,20 +1746,31 @@ export const QuickCVWizard = () => {
 
                 {/* Card Action Footer */}
                 <div className="p-4 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 space-y-2 mt-auto">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {/* Instant PDF Download */}
                     <button
                       type="button"
                       disabled={isDownloadingThis}
                       onClick={() => handleDownloadPDF(template)}
-                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow hover:opacity-90 active:scale-95 transition-all disabled:opacity-50"
+                      className="w-full flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold shadow hover:opacity-90 active:scale-95 transition-all disabled:opacity-50"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>
                         {isDownloadingThis && downloadType === "pdf"
-                          ? "Exporting..."
+                          ? "Saving..."
                           : "PDF"}
                       </span>
+                    </button>
+
+                    {/* Instant Print A4 */}
+                    <button
+                      type="button"
+                      onClick={() => handlePrintTemplate(template)}
+                      className="w-full flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 text-xs font-bold hover:bg-blue-100 dark:hover:bg-blue-900/50 active:scale-95 transition-all"
+                      title="Print hard copy on A4/Letter"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print</span>
                     </button>
 
                     {/* Instant DOCX Download */}
@@ -1799,12 +1778,12 @@ export const QuickCVWizard = () => {
                       type="button"
                       disabled={isDownloadingThis}
                       onClick={() => handleDownloadDOCX(template)}
-                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition-all disabled:opacity-50"
+                      className="w-full flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition-all disabled:opacity-50"
                     >
                       <FileText className="w-3.5 h-3.5" />
                       <span>
                         {isDownloadingThis && downloadType === "docx"
-                          ? "Exporting..."
+                          ? "Saving..."
                           : "Word"}
                       </span>
                     </button>
@@ -1885,7 +1864,7 @@ export const QuickCVWizard = () => {
                   }}
                 >
                   <RenderCVTemplate
-                    cvData={getTemplateCVData(fullscreenPreview)}
+                    cvData={getTemplateCVData(fullscreenPreview, { forPreviewOnly: true })}
                     scale={1}
                   />
                 </div>

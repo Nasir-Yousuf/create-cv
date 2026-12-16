@@ -26,6 +26,9 @@ import {
   toDocxHex,
   stripXmlUnsafeChars,
   detectImageFormatFromBytes,
+  resolvePageMarginMm,
+  getGoogleFontsUrl,
+  containsBanglaText,
 } from '@shared/utils/cvNormalize.js';
 import {
   compressImageSourceToDataUrl,
@@ -810,17 +813,63 @@ export const exportService = {
         document.head.appendChild(baselineFixStyle);
 
         const templateMeta = resolveTemplateMeta(cvData?.templateId);
+        const pageMode = cvData?.design?.pageMode || 'auto';
         const isOnePage =
-          cvData?.isOnePage !== undefined
-            ? Boolean(cvData.isOnePage)
-            : Boolean(
-                templateMeta?.isOnePage ||
-                  cvData?.category === 'One-Page CVs' ||
-                  templateMeta?.categories?.includes('One-Page CVs')
-              );
+          pageMode === 'multipage'
+            ? false
+            : cvData?.isOnePage !== undefined
+              ? Boolean(cvData.isOnePage)
+              : Boolean(
+                  templateMeta?.isOnePage ||
+                    cvData?.category === 'One-Page CVs' ||
+                    templateMeta?.categories?.includes('One-Page CVs')
+                );
 
         if (isOnePage && captureEl) {
           applyOnePageAutoFit(captureEl, isLetterStage);
+        }
+
+        const isLetter = cvData?.design?.pageSize === 'Letter';
+        const pageWidth = isLetter ? 215.9 : 210;
+        const pageHeight = isLetter ? 279.4 : 297;
+        const marginMm = isOnePage ? 0 : resolvePageMarginMm(cvData);
+
+        // Compute DOM-aware safe page break Y-coordinates (in captureEl CSS px) before rasterizing
+        const domTotalHeightPx = captureEl.scrollHeight || captureEl.offsetHeight || 1122;
+        const pxPerMm = stageWidth / pageWidth;
+        const pageHeightPx = pageHeight * pxPerMm;
+        const topBottomMarginPx = marginMm * pxPerMm;
+        const pageBreakSlicesPx = [];
+        if (!isOnePage && domTotalHeightPx > pageHeightPx + 4) {
+          const sheetTop = captureEl.getBoundingClientRect().top;
+          const avoidEls = captureEl.querySelectorAll(
+            '.cv-item-avoid-break, .cv-experience-item, .cv-education-item, .cv-project-item, .cv-certification-item, .cv-reference-item, .break-inside-avoid, tr, li, p'
+          );
+          const blockRects = Array.from(avoidEls)
+            .map((el) => {
+              const r = el.getBoundingClientRect();
+              return { top: r.top - sheetTop, bottom: r.bottom - sheetTop, height: r.height };
+            })
+            .filter((r) => r.height > 4 && r.height < pageHeightPx * 0.72);
+
+          let cursorY = 0;
+          while (cursorY < domTotalHeightPx - 8) {
+            const availPx = cursorY === 0 ? pageHeightPx - topBottomMarginPx : pageHeightPx - topBottomMarginPx * 2;
+            const targetEnd = Math.min(domTotalHeightPx, cursorY + Math.max(200, availPx));
+            let safeEnd = targetEnd;
+            if (targetEnd < domTotalHeightPx - 4) {
+              for (const b of blockRects) {
+                if (b.top < targetEnd && b.bottom > targetEnd) {
+                  const candidate = Math.floor(b.top - 4);
+                  if (candidate > cursorY + 120 && candidate < safeEnd) {
+                    safeEnd = candidate;
+                  }
+                }
+              }
+            }
+            pageBreakSlicesPx.push({ start: cursorY, end: safeEnd, isFirst: cursorY === 0 });
+            cursorY = safeEnd;
+          }
         }
 
         let canvas;
@@ -846,9 +895,6 @@ export const exportService = {
         }
 
         const imgData = canvas.toDataURL('image/jpeg', 0.98);
-        const isLetter = cvData?.design?.pageSize === 'Letter';
-        const pageWidth = isLetter ? 215.9 : 210;
-        const pageHeight = isLetter ? 279.4 : 297;
         const format = isLetter ? 'letter' : 'a4';
 
         const pdf = new jsPDF({
@@ -866,6 +912,24 @@ export const exportService = {
           pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, renderHeight, undefined, 'FAST');
         } else if (pdfHeight <= pageHeight + 2) {
           pdf.addImage(imgData, 'JPEG', 0, 0, pageWidth, pdfHeight, undefined, 'FAST');
+        } else if (pageBreakSlicesPx.length > 0) {
+          const canvasScaleY = canvas.height / domTotalHeightPx;
+          pageBreakSlicesPx.forEach((slice, idx) => {
+            if (idx > 0) pdf.addPage();
+            const srcY = Math.max(0, Math.round(slice.start * canvasScaleY));
+            const srcH = Math.min(canvas.height - srcY, Math.max(1, Math.round((slice.end - slice.start) * canvasScaleY)));
+            const sliceCanvas = document.createElement('canvas');
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = srcH;
+            const ctx = sliceCanvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            ctx.drawImage(canvas, 0, srcY, canvas.width, srcH, 0, 0, canvas.width, srcH);
+            const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.98);
+            const sliceMmH = (srcH * pageWidth) / canvas.width;
+            const topOffsetMm = slice.isFirst ? 0 : marginMm;
+            pdf.addImage(sliceImg, 'JPEG', 0, topOffsetMm, pageWidth, Math.min(pageHeight - topOffsetMm, sliceMmH), undefined, 'FAST');
+          });
         } else {
           let heightLeft = pdfHeight;
           let position = 0;
@@ -971,9 +1035,24 @@ export const exportService = {
   async printDocument(cvData, customHtml = '', elementId = 'cv-export-sheet') {
     const cleanHtml = await ensureCleanExportHtml(cvData, customHtml, elementId);
     const cssText = extractDocumentCssText().replace(/<\/style/gi, '<\\/style');
+    const templateMeta = resolveTemplateMeta(cvData?.templateId);
+    const pageMode = cvData?.design?.pageMode || 'auto';
+    const isOnePage =
+      pageMode === 'multipage'
+        ? false
+        : cvData?.isOnePage !== undefined
+          ? Boolean(cvData.isOnePage)
+          : Boolean(
+              templateMeta?.isOnePage ||
+                cvData?.category === 'One-Page CVs' ||
+                templateMeta?.categories?.includes('One-Page CVs')
+            );
     const isLetter = cvData?.design?.pageSize === 'Letter';
     const pageSize = isLetter ? 'letter' : 'A4';
-    const fontStack = formatFontStack(cvData?.design?.fontFamily);
+    const marginMm = isOnePage ? 0 : resolvePageMarginMm(cvData);
+    const isBangla = containsBanglaText(cvData);
+    const fontStack = formatFontStack(cvData?.design?.fontFamily, isBangla);
+    const fontsUrl = getGoogleFontsUrl(cvData);
 
     const printIframe = document.createElement('iframe');
     printIframe.style.position = 'fixed';
@@ -995,23 +1074,26 @@ export const exportService = {
         <title>${cvData?.personalInfo?.fullName || 'Resume'}</title>
         <link rel="preconnect" href="https://fonts.googleapis.com">
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300;1,400&family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <link href="${fontsUrl}" rel="stylesheet">
         ${cssText ? `<style>${cssText}</style>` : '<script src="https://cdn.tailwindcss.com"></script>'}
         <style>
-          @page { size: ${pageSize}; margin: 0; }
+          @page { size: ${pageSize} portrait; margin: ${isOnePage ? '0' : `${marginMm}mm 0`}; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           html, body { margin: 0; padding: 0; background: #ffffff !important; font-family: ${fontStack}; -webkit-font-smoothing: antialiased; }
           #cv-export-sheet, .resume-sheet-a4, .resume-sheet-letter {
             width: ${isLetter ? '8.5in' : '210mm'} !important;
-            min-height: ${isLetter ? '10.95in' : '296.5mm'} !important;
+            ${
+              isOnePage
+                ? `height: ${isLetter ? '11in' : '297mm'}; max-height: ${isLetter ? '11in' : '297mm'}; overflow: hidden;`
+                : 'min-height: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important;'
+            }
             margin: 0 auto !important;
             box-shadow: none !important;
             border: none !important;
             border-radius: 0 !important;
             transform: none !important;
-            overflow: visible !important;
           }
-          .avoid-break, .break-inside-avoid, tr { break-inside: avoid; page-break-inside: avoid; }
+          .avoid-break, .break-inside-avoid, .cv-item-avoid-break, .cv-experience-item, .cv-education-item, tr { break-inside: avoid; page-break-inside: avoid; }
           .no-print, .cv-editor-pip, .cv-placeholder, .cv-photo-placeholder { display: none !important; }
         </style>
       </head>

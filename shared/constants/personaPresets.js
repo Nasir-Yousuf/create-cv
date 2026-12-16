@@ -35,13 +35,13 @@ export const PERSONA_PRESETS = [
     },
   },
   {
-    id: 'it_software',
-    title: 'IT & Software Engineering',
-    shortTitle: 'IT & Tech',
-    badge: 'Engineering',
+    id: 'web_dev',
+    title: 'Web & Software Development',
+    shortTitle: 'Web Dev',
+    badge: 'Web & Apps',
     iconName: 'Code',
-    accentColor: '#0284c7', // sky
-    description: 'Tailored for software engineers, full-stack/frontend/backend devs, DevOps, data engineers, QA, and cloud architects.',
+    accentColor: '#2563eb', // blue
+    description: 'Tailored for Frontend, Backend, and Full-Stack Web Developers, React/Next.js engineers, and UI/API builders.',
     suggestedSections: [
       'personalInfo',
       'summary',
@@ -50,16 +50,41 @@ export const PERSONA_PRESETS = [
       'projects',
       'education',
       'certifications',
-      'publications',
     ],
-    highlightAdvice: 'Recruiters scan tech stacks in 6 seconds. Prioritize your Technical Skills (Languages, Frameworks, Cloud, Databases) and link your GitHub / live web apps.',
-    sampleRole: 'Full Stack Software Engineer',
-    sampleObjective: 'Detail-oriented Software Engineer with experience building scalable RESTful APIs, modern reactive user interfaces, and automated CI/CD pipelines. Dedicated to clean architecture and high-availability cloud deployments.',
+    highlightAdvice: 'Showcase your live web apps, GitHub repositories, categorized tech stack (Frontend, Backend, Database), and measurable performance gains.',
+    sampleRole: 'Full-Stack Web Developer',
+    sampleObjective: 'Full-Stack Web Developer experienced in building responsive React/Next.js frontends, scalable Node.js REST/GraphQL APIs, and PostgreSQL databases. Focused on clean architecture, accessibility, and fast page load times.',
     tipsBySection: {
-      summary: 'Mention your primary stack (e.g. React, Node.js, AWS), years of experience, and a notable scale milestone (e.g. "servicing 100k+ daily users").',
-      skills: 'Categorize your skills: Languages, Frameworks/Libraries, Databases, and Cloud/DevOps tools.',
-      projects: 'Include live URLs, GitHub repositories, and architectural challenges you solved.',
-      experience: 'Use action verbs: "Architected", "Engineered", "Refactored", "Optimized", "Automated".',
+      summary: 'Mention your primary web stack (e.g. React, TypeScript, Node.js, PostgreSQL), years of experience, and a measurable product impact.',
+      skills: 'Group your stack cleanly: Frontend, Backend, Databases, and Deployment/CI.',
+      projects: 'Include live demo URLs, GitHub links, and what problem each web application solves.',
+      experience: 'Quantify load-time improvements, conversion lifts, or API throughput gains.',
+    },
+  },
+  {
+    id: 'ict_systems',
+    title: 'ICT, Networking & IT Support',
+    shortTitle: 'ICT & Network',
+    badge: 'Systems & IT',
+    iconName: 'Wrench',
+    accentColor: '#0284c7', // sky
+    description: 'Designed for ICT Officers, Network Administrators, Systems Engineers, Cloud/DevOps leads, Telecom, and IT Helpdesk specialists.',
+    suggestedSections: [
+      'personalInfo',
+      'summary',
+      'certifications',
+      'skills',
+      'experience',
+      'education',
+      'languages',
+    ],
+    highlightAdvice: 'Put vendor certifications (CCNA, CompTIA, AWS, Azure, ITIL) and core infrastructure protocols (TCP/IP, Active Directory, Linux, Cloud) up front alongside SLA/uptime metrics.',
+    sampleRole: 'ICT Systems & Network Administrator',
+    sampleObjective: 'Certified ICT & Network Administrator with hands-on experience managing enterprise LAN/WAN infrastructure, Windows/Linux servers, cloud backups, and Tier-2/3 technical support with 99.9% uptime SLA.',
+    tipsBySection: {
+      summary: 'Highlight network uptime, user/endpoint scale supported, and key vendor certifications.',
+      certifications: 'List CCNA, CompTIA Network+/Security+, AWS/Azure, or ITIL credentials prominently.',
+      skills: 'Include Networking (TCP/IP, VLAN, VPN), Systems (Linux, Windows Server, Active Directory), and Cloud/Monitoring tools.',
     },
   },
   {
@@ -172,38 +197,145 @@ export const PERSONA_PRESETS = [
     },
   },
   {
-    id: 'hospitality_trade',
-    title: 'Skilled Trade / Hospitality',
-    shortTitle: 'Trade & Service',
-    badge: 'Hands-on',
+    id: 'hospitality_hotel',
+    title: 'Hotel & Hospitality Management',
+    shortTitle: 'Hospitality',
+    badge: 'Hotel & Service',
     iconName: 'Sparkles',
-    accentColor: '#9333ea', // purple
-    description: 'Tailored for hospitality managers, executive chefs, culinary experts, aviation crew, technicians, electricians, and customer specialists.',
+    accentColor: '#b45309', // warm amber
+    description: 'Tailored for Hotel Managers, Front Office Supervisors, F&B Managers, Executive Chefs, Guest Relations, and Tourism & Aviation Crew.',
     suggestedSections: [
       'personalInfo',
       'summary',
       'experience',
       'skills',
-      'certifications',
       'languages',
+      'education',
+      'certifications',
       'references',
     ],
-    highlightAdvice: 'Spotlight vocational trade certifications, food safety protocols (HACCP), hands-on technical proficiencies, and multilingual communication abilities.',
-    sampleRole: 'Hospitality Supervisor / Lead Technician',
-    sampleObjective: 'Energetic and detail-focused professional with extensive experience in luxury hospitality operations, team coordination, and international customer service standards. Proven ability to handle high-pressure environments with excellence.',
+    highlightAdvice: 'Highlight property star-rating/room count, guest satisfaction (CSAT/TripAdvisor) scores, Opera PMS / POS fluency, HACCP food safety, and spoken languages.',
+    sampleRole: 'Front Office & Guest Relations Manager',
+    sampleObjective: 'Service-driven Hospitality Management professional with 5+ years leading front office, guest relations, and F&B coordination in 5-star properties. Proven record elevating guest satisfaction scores, streamlining check-in operations, and coaching multicultural teams.',
     tipsBySection: {
-      skills: 'Include technical tools, safety standards, POS software, culinary stations, or trade equipment.',
-      certifications: 'Add trade licenses, safety clearances, and vocational diplomas.',
-      experience: 'Highlight customer satisfaction scores, shift turnaround times, and team coordination duties.',
+      summary: 'Mention property scale (e.g. 200+ room 5-star hotel), service philosophy, and guest satisfaction or revenue impact.',
+      skills: 'Include Opera PMS, Micros POS, Guest Relations, Revenue/Yield Management, Banquet Operations, and HACCP.',
+      languages: 'Spoken languages and fluency levels are a major hiring advantage in international hotels.',
+      experience: 'Quantify room occupancy, RevPAR growth, VIP guest retention, or team size supervised.',
     },
   },
 ];
+
+const PERSONA_ALIASES = {
+  it_software: 'web_dev',
+  hospitality_trade: 'hospitality_hotel',
+};
+
+export const QUICK_SKILLS_BY_PERSONA = {
+  student: [
+    'MS Office (Word, Excel, PowerPoint)',
+    'English Communication',
+    'Research & Report Writing',
+    'Team Leadership',
+    'Data Analysis',
+    'Project Coordination',
+    'Presentation Skills',
+    'Time Management',
+    'Problem Solving',
+    'Canva / Design Basics',
+  ],
+  web_dev: [
+    'HTML5 & CSS3',
+    'JavaScript (ES6+)',
+    'TypeScript',
+    'React.js / Next.js',
+    'Node.js & Express',
+    'Tailwind CSS',
+    'PostgreSQL / MongoDB',
+    'REST & GraphQL APIs',
+    'Git & GitHub',
+    'Docker & CI/CD',
+  ],
+  ict_systems: [
+    'TCP/IP, DNS & DHCP',
+    'Cisco Routing & Switching',
+    'Windows Server & Active Directory',
+    'Linux Administration',
+    'Network Security & Firewalls',
+    'Cloud (AWS / Azure)',
+    'ITIL & Helpdesk SLA',
+    'Virtualization (VMware / Proxmox)',
+    'Backup & Disaster Recovery',
+    'CCTV & Access Control Systems',
+  ],
+  hospitality_hotel: [
+    'Opera PMS & Reservation Systems',
+    'Front Office & Guest Relations',
+    'F&B Service & Banquet Operations',
+    'Micros POS & Billing',
+    'Housekeeping Quality Audits',
+    'HACCP & Food Safety',
+    'Revenue & Occupancy Optimization',
+    'VIP Concierge & Complaint Resolution',
+    'Staff Rostering & Shift Leadership',
+    'Multilingual Guest Communication',
+  ],
+  corporate_business: [
+    'Financial Modeling & Valuation',
+    'MS Excel (Pivots, Macros)',
+    'Strategic Planning',
+    'P&L & Budget Management',
+    'Stakeholder Management',
+    'CRM & Client Acquisition',
+    'Project Management (Agile/PMP)',
+    'ERP (SAP / Oracle)',
+    'Operations Optimization',
+    'Executive Reporting',
+  ],
+  bd_jobs: [
+    'MS Office (Word, Excel, PowerPoint)',
+    'English & Bengali Drafting',
+    'Credit Risk & Banking Operations',
+    'Public Administration & Compliance',
+    'Financial Accounting',
+    'Data & MIS Reporting',
+    'Team Supervision',
+    'Customer Service',
+    'Record & File Management',
+    'Analytical Problem Solving',
+  ],
+  healthcare: [
+    'Patient Triage & Emergency Care',
+    'Clinical Diagnosis & Rounding',
+    'BLS / ACLS Life Support',
+    'ICU & Inpatient Monitoring',
+    'Infection Control Protocols',
+    'Electronic Medical Records (EMR)',
+    '12-Lead ECG Interpretation',
+    'Patient & Family Counseling',
+    'Pharmacology & Dosing',
+    'Multidisciplinary Ward Coordination',
+  ],
+  academic_teacher: [
+    'Curriculum Design & Pedagogy',
+    'Academic Research & Grant Writing',
+    'Peer-Reviewed Publishing (IEEE/APA)',
+    'Undergraduate & Thesis Mentoring',
+    'Quantitative & Statistical Analysis',
+    'Classroom & Lab Instruction',
+    'Outcome-Based Education (OBE)',
+    'Conference Presentations',
+    'LaTeX & Reference Management',
+    'Student Assessment & Grading',
+  ],
+};
 
 /**
  * Returns the persona configuration by id, falling back to 'student'
  */
 export const getPersonaById = (personaId) => {
-  return PERSONA_PRESETS.find((p) => p.id === personaId) || PERSONA_PRESETS[0];
+  const resolved = PERSONA_ALIASES[personaId] || personaId;
+  return PERSONA_PRESETS.find((p) => p.id === resolved) || PERSONA_PRESETS[0];
 };
 
 /**
@@ -1166,6 +1298,137 @@ export const PERSONA_SKILLED_TRADE_PRO = {
   ]
 };
 
+export const PERSONA_HOTEL_HOSPITALITY = {
+  title: "Rafiul Karim - Hotel & Hospitality Operations CV",
+  personalInfo: {
+    fullName: "Rafiul Karim",
+    jobTitle: "Assistant Front Office & Guest Relations Manager",
+    email: "rafiul.karim.hosp@example.com",
+    phone: "+880 1714-567890",
+    location: "Gulshan-1, Dhaka, Bangladesh",
+    linkedin: "linkedin.com/in/rafiul-karim-hospitality",
+    summary: "Hospitality management professional with 6+ years of experience overseeing front office, concierge, and VIP guest relations across 5-star city hotels. Skilled in Opera PMS, revenue optimization, multicultural staff supervision, and maintaining 96%+ guest satisfaction scores.",
+    photo: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80",
+    photoStyle: "portrait"
+  },
+  experience: [
+    {
+      id: "exp-hosp-1",
+      jobTitle: "Assistant Front Office Manager",
+      company: "The Peninsula Grand Hotel (240-Key 5-Star Property)",
+      location: "Dhaka, Bangladesh",
+      startDate: "2022",
+      endDate: "Present",
+      current: true,
+      description: "Lead 28 front desk, bell desk, and guest relations associates across 24/7 hotel shifts.",
+      highlights: [
+        "Elevated TripAdvisor & Booking.com Guest Satisfaction Score from 88% to 96.4% within 14 months.",
+        "Streamlined VIP check-in workflows in Opera PMS, cutting average lobby wait time by 35%.",
+        "Drove upsell room-upgrade revenue by 18% YoY through front-desk incentive coaching."
+      ]
+    },
+    {
+      id: "exp-hosp-2",
+      jobTitle: "Guest Relations & Duty Supervisor",
+      company: "Sea Pearl Beach Resort & Spa",
+      location: "Cox's Bazar, Bangladesh",
+      startDate: "2019",
+      endDate: "2022",
+      current: false,
+      description: "Coordinated corporate conferences, banquet check-ins, and international guest concierge services.",
+      highlights: [
+        "Managed smooth group arrivals and banquet coordination for 300+ corporate summit delegates."
+      ]
+    }
+  ],
+  education: [
+    {
+      id: "edu-hosp-1",
+      degree: "Bachelor of Tourism & Hospitality Management (BTHM)",
+      institution: "University of Dhaka",
+      location: "Dhaka",
+      startDate: "2015",
+      endDate: "2019",
+      grade: "CGPA 3.74 / 4.00"
+    }
+  ],
+  skills: [
+    { name: "Opera PMS & Reservation Systems", category: "Hospitality Systems" },
+    { name: "Front Office & VIP Concierge", category: "Operations" },
+    { name: "Guest Recovery & CSAT", category: "Service" },
+    { name: "F&B & Banquet Coordination", category: "Operations" },
+    { name: "HACCP Food & Hygiene Standards", category: "Compliance" },
+    { name: "Shift Rostering & Training", category: "Leadership" }
+  ],
+  certifications: [
+    { name: "Certified Hospitality Supervisor (CHS)", issuer: "AHLEI", date: "2023" },
+    { name: "HACCP Level 3 Food Safety & Hygiene", issuer: "Highfield Qualifications", date: "2022" }
+  ],
+  languages: [
+    { name: "Bengali", proficiency: "Native" },
+    { name: "English", proficiency: "Fluent" },
+    { name: "Arabic", proficiency: "Conversational" }
+  ]
+};
+
+export const PERSONA_ICT_ENGINEER = {
+  title: "Farhana Yasmin - ICT & Network Systems CV",
+  personalInfo: {
+    fullName: "Farhana Yasmin",
+    jobTitle: "ICT Infrastructure & Network Administrator",
+    email: "farhana.ict@example.com",
+    phone: "+880 1816-234567",
+    location: "Banani, Dhaka, Bangladesh",
+    linkedin: "linkedin.com/in/farhana-yasmin-ict",
+    summary: "CCNA-certified ICT & Network Administrator with 5+ years managing multi-branch enterprise LAN/WAN networks, Active Directory, Linux/Windows servers, and ITIL service desks with 99.95% uptime.",
+    photo: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&auto=format&fit=crop&q=80",
+    photoStyle: "circle"
+  },
+  experience: [
+    {
+      id: "exp-ict-1",
+      jobTitle: "ICT & Network Systems Administrator",
+      company: "Summit Communications & Enterprise IT",
+      location: "Dhaka, Bangladesh",
+      startDate: "2021",
+      endDate: "Present",
+      current: true,
+      description: "Administer core routing, firewall policies, and 450+ corporate workstations across 6 regional offices.",
+      highlights: [
+        "Configured redundant SD-WAN failover and Fortinet VPN tunnels, achieving 99.95% network availability.",
+        "Reduced Tier-2 IT helpdesk resolution time by 40% via automated endpoint patching and ticketing SLAs."
+      ]
+    }
+  ],
+  education: [
+    {
+      id: "edu-ict-1",
+      degree: "B.Sc. in Information & Communication Technology (ICT)",
+      institution: "Bangladesh University of Professionals (BUP)",
+      location: "Dhaka",
+      startDate: "2016",
+      endDate: "2020",
+      grade: "CGPA 3.79 / 4.00"
+    }
+  ],
+  skills: [
+    { name: "Cisco Routing & Switching (VLAN/OSPF)", category: "Networking" },
+    { name: "Windows Server & Active Directory", category: "Systems" },
+    { name: "Linux (Ubuntu / RHEL)", category: "Systems" },
+    { name: "Fortinet Firewall & IPSec VPN", category: "Security" },
+    { name: "VMware ESXi & Veeam Backup", category: "Infrastructure" },
+    { name: "ITIL Service Desk & SLA", category: "Operations" }
+  ],
+  certifications: [
+    { name: "Cisco Certified Network Associate (CCNA)", issuer: "Cisco", date: "2023" },
+    { name: "CompTIA Security+", issuer: "CompTIA", date: "2022" }
+  ],
+  languages: [
+    { name: "Bengali", proficiency: "Native" },
+    { name: "English", proficiency: "Fluent" }
+  ]
+};
+
 /**
  * Resolver function to return the most accurate persona preview data for any template.
  */
@@ -1174,6 +1437,12 @@ export const resolvePersonaForTemplate = (template = {}) => {
   const cat = String(template.category || '').toLowerCase();
   const cats = (template.categories || []).map((c) => String(c).toLowerCase());
 
+  if (id.includes('hotel') || id.includes('hospitality') || id.includes('chef') || id.includes('tourism')) {
+    return PERSONA_HOTEL_HOSPITALITY;
+  }
+  if (id.includes('ict') || id.includes('network') || id.includes('sysadmin') || id.includes('it-sidebar') || id.includes('cyber') || id.includes('devops')) {
+    return PERSONA_ICT_ENGINEER;
+  }
   if (id.includes('doctor') || id.includes('medical') || id.includes('mbbs') || id.includes('nurse') || id.includes('clinical') || cats.includes('healthcare')) {
     return PERSONA_HEALTHCARE_MBBS;
   }

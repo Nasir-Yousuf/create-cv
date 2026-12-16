@@ -11,6 +11,7 @@ import {
   getGoogleFontsUrl,
   formatFontStack,
   containsBanglaText,
+  resolvePageMarginMm,
 } from '../../../../shared/utils/cvNormalize.js';
 import { sanitizeHtml, sanitizeCss } from '../../utils/sanitizeHtml.js';
 
@@ -341,16 +342,20 @@ export const generateTemplateHtml = (rawCvData) => {
 const buildPrintableDocument = ({ cvData, renderedHtml = '', customCss = '' }) => {
   const { design = {}, personalInfo = {} } = cvData || {};
   const templateMeta = resolveTemplateMeta(cvData?.templateId);
+  const pageMode = design?.pageMode || 'auto';
   const isOnePage =
-    cvData?.isOnePage !== undefined
-      ? Boolean(cvData.isOnePage)
-      : Boolean(
-          templateMeta?.isOnePage ||
-            cvData?.category === 'One-Page CVs' ||
-            templateMeta?.categories?.includes('One-Page CVs')
-        );
+    pageMode === 'multipage'
+      ? false
+      : cvData?.isOnePage !== undefined
+        ? Boolean(cvData.isOnePage)
+        : Boolean(
+            templateMeta?.isOnePage ||
+              cvData?.category === 'One-Page CVs' ||
+              templateMeta?.categories?.includes('One-Page CVs')
+          );
   const isLetter = design?.pageSize === 'Letter';
   const pageSize = isLetter ? 'Letter' : 'A4';
+  const marginMm = isOnePage ? 0 : resolvePageMarginMm(cvData);
   const isBangla =
     containsBanglaText(cvData) ||
     String(cvData?.templateId || '').includes('bd') ||
@@ -388,7 +393,7 @@ const buildPrintableDocument = ({ cvData, renderedHtml = '', customCss = '' }) =
       <style>
         @page {
           size: ${pageSize} portrait;
-          margin: 0 !important;
+          margin: ${isOnePage ? '0' : `${marginMm}mm 0`} !important;
         }
         * {
           -webkit-print-color-adjust: exact !important;
@@ -410,7 +415,7 @@ const buildPrintableDocument = ({ cvData, renderedHtml = '', customCss = '' }) =
         #cv-export-sheet,
         .resume-sheet-a4,
         .resume-sheet-letter {
-          width: ${isLetter ? '8.5in' : '210mm'} !important;
+          width: ${isLetter ? '8.5in' : '210mm'};
           box-sizing: border-box !important;
           box-shadow: none !important;
           border-radius: 0 !important;
@@ -426,9 +431,9 @@ const buildPrintableDocument = ({ cvData, renderedHtml = '', customCss = '' }) =
         .resume-sheet-a4,
         .resume-sheet-letter,
         .cv-one-page-sheet {
-          height: ${isLetter ? '11in' : '297mm'} !important;
-          max-height: ${isLetter ? '11in' : '297mm'} !important;
-          overflow: hidden !important;
+          height: ${isLetter ? '11in' : '297mm'};
+          max-height: ${isLetter ? '11in' : '297mm'};
+          overflow: hidden;
           position: relative !important;
           page-break-after: avoid !important;
           break-after: avoid !important;
@@ -439,7 +444,7 @@ const buildPrintableDocument = ({ cvData, renderedHtml = '', customCss = '' }) =
         .resume-sheet-a4,
         .resume-sheet-letter,
         .cv-multi-page-sheet {
-          min-height: ${isLetter ? '11in' : '297mm'} !important;
+          min-height: 0 !important;
           height: auto !important;
           max-height: none !important;
           overflow: visible !important;
@@ -489,17 +494,21 @@ const buildPrintableDocument = ({ cvData, renderedHtml = '', customCss = '' }) =
 export const generatePDF = async (rawCvData, renderedHtml = '', customCss = '') => {
   const cvData = normalizeCvData(rawCvData);
   const templateMeta = resolveTemplateMeta(cvData?.templateId);
+  const pageMode = cvData?.design?.pageMode || 'auto';
   const isOnePage =
-    cvData?.isOnePage !== undefined
-      ? Boolean(cvData.isOnePage)
-      : Boolean(
-          templateMeta?.isOnePage ||
-            cvData?.category === 'One-Page CVs' ||
-            templateMeta?.categories?.includes('One-Page CVs')
-        );
+    pageMode === 'multipage'
+      ? false
+      : cvData?.isOnePage !== undefined
+        ? Boolean(cvData.isOnePage)
+        : Boolean(
+            templateMeta?.isOnePage ||
+              cvData?.category === 'One-Page CVs' ||
+              templateMeta?.categories?.includes('One-Page CVs')
+          );
   const { design = {} } = cvData;
   const isLetter = design?.pageSize === 'Letter';
   const pageSize = isLetter ? 'Letter' : 'A4';
+  const marginMm = isOnePage ? 0 : resolvePageMarginMm(cvData);
   const viewport = {
     width: isLetter ? 816 : 794,
     height: isLetter ? 1056 : 1123,
@@ -560,34 +569,43 @@ export const generatePDF = async (rawCvData, renderedHtml = '', customCss = '') 
             document.body.firstElementChild;
           if (sheet) {
             const targetPx = isLetter ? 1056 : 1122; // A4 297mm at 96 DPI = 1122.5px
+            const pageWidthCss = isLetter ? '8.5in' : '210mm';
+            const pageHeightCss = isLetter ? '11in' : '297mm';
 
             // Step A: Reset and measure natural content height
             sheet.style.setProperty('--cv-section-gap', '');
             sheet.style.setProperty('--cv-item-gap', '');
             sheet.style.setProperty('--cv-line-height', '');
             sheet.style.setProperty('--cv-fit-scale', '1');
+            sheet.style.setProperty('--cv-font-scale', '1');
             sheet.style.zoom = '1';
+            sheet.style.width = pageWidthCss;
+            sheet.style.height = 'auto';
+            sheet.style.minHeight = '0px';
             sheet.style.maxHeight = 'none';
             sheet.style.overflow = 'visible';
 
             const naturalHeight = sheet.scrollHeight || sheet.offsetHeight;
 
-            if (naturalHeight <= targetPx + 3) {
+            if (naturalHeight <= targetPx - 2) {
               // Fits within 1 page budget
               sheet.style.setProperty('--cv-section-gap', '0.75rem');
               sheet.style.setProperty('--cv-item-gap', '0.45rem');
               sheet.style.setProperty('--cv-line-height', '1.375');
               sheet.style.setProperty('--cv-fit-scale', '1');
+              sheet.style.setProperty('--cv-font-scale', '1');
               sheet.style.zoom = '1';
+              sheet.style.width = pageWidthCss;
+              sheet.style.height = pageHeightCss;
               sheet.style.maxHeight = targetPx + 'px';
               sheet.style.overflow = 'hidden';
             } else {
               // Step B: Progressively tighten custom properties up to 15% overflow
               const overflowPx = naturalHeight - targetPx;
               const tighteningFactor = Math.min(1.0, Math.max(0.1, overflowPx / (targetPx * 0.15)));
-              const sectionGap = (0.75 - tighteningFactor * 0.33).toFixed(3) + 'rem';
-              const itemGap = (0.45 - tighteningFactor * 0.20).toFixed(3) + 'rem';
-              const lineHeight = (1.375 - tighteningFactor * 0.155).toFixed(3);
+              const sectionGap = (0.75 - tighteningFactor * 0.35).toFixed(3) + 'rem';
+              const itemGap = (0.45 - tighteningFactor * 0.22).toFixed(3) + 'rem';
+              const lineHeight = (1.375 - tighteningFactor * 0.165).toFixed(3);
 
               sheet.style.setProperty('--cv-section-gap', sectionGap);
               sheet.style.setProperty('--cv-item-gap', itemGap);
@@ -595,18 +613,24 @@ export const generatePDF = async (rawCvData, renderedHtml = '', customCss = '') 
 
               const tightenedHeight = sheet.scrollHeight || sheet.offsetHeight;
 
-              if (tightenedHeight <= targetPx + 3) {
+              if (tightenedHeight <= targetPx - 2) {
                 sheet.style.setProperty('--cv-fit-scale', '1');
+                sheet.style.setProperty('--cv-font-scale', '1');
                 sheet.style.zoom = '1';
+                sheet.style.width = pageWidthCss;
+                sheet.style.height = pageHeightCss;
                 sheet.style.maxHeight = targetPx + 'px';
                 sheet.style.overflow = 'hidden';
               } else {
-                // Step C: Apply proportional scale down to floor of 0.86
-                const rawScale = (targetPx - 2) / tightenedHeight;
-                const fitScale = Math.max(0.86, Math.min(1.0, Math.floor(rawScale * 1000) / 1000));
+                // Step C: Apply proportional scale down to floor of 0.88, compensating width for edge-to-edge fit
+                const rawScale = (targetPx - 4) / tightenedHeight;
+                const fitScale = Math.max(0.88, Math.min(1.0, Math.floor(rawScale * 1000) / 1000));
                 sheet.style.setProperty('--cv-fit-scale', String(fitScale));
+                sheet.style.setProperty('--cv-font-scale', String(fitScale));
                 sheet.style.zoom = String(fitScale);
-                sheet.style.maxHeight = targetPx + 'px';
+                sheet.style.width = `calc(${pageWidthCss} / ${fitScale})`;
+                sheet.style.height = `calc(${pageHeightCss} / ${fitScale})`;
+                sheet.style.maxHeight = `calc(${targetPx}px / ${fitScale})`;
                 sheet.style.overflow = 'hidden';
               }
             }
@@ -620,9 +644,9 @@ export const generatePDF = async (rawCvData, renderedHtml = '', customCss = '') 
       format: pageSize,
       printBackground: true,
       margin: {
-        top: '0mm',
+        top: isOnePage ? '0mm' : `${marginMm}mm`,
         right: '0mm',
-        bottom: '0mm',
+        bottom: isOnePage ? '0mm' : `${marginMm}mm`,
         left: '0mm',
       },
       preferCSSPageSize: true,

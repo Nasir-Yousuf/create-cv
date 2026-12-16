@@ -48,7 +48,7 @@ export const OnePageCreativeEditorial = ({ cvData, onOpenPhotoModal }) => {
 
   return (
     <div
-      className="min-h-[1060px] bg-white leading-snug border-l-8"
+      className="min-h-full bg-white leading-snug border-l-8"
       style={{
         fontFamily: `${tokens.bodyFont}, sans-serif`,
         color: tokens.bodyColor,

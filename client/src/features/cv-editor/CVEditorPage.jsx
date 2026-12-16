@@ -50,6 +50,7 @@ import {
   TAHMIDUR_RAHMAN_CV,
   INITIAL_CV_DATA,
 } from '@shared/constants/cvDefaults.js';
+import { computeCvCompletenessAndAts } from '@shared/utils/cvNormalize.js';
 import {
   Undo2,
   Redo2,
@@ -90,6 +91,7 @@ import {
   Eye,
   AlertTriangle,
   RefreshCw,
+  Printer,
 } from 'lucide-react';
 
 export const CVEditorPage = () => {
@@ -761,6 +763,16 @@ export const CVEditorPage = () => {
   const handleExportPDF = () => triggerEditorExport('pdf');
 
   const handleExportDOCX = () => triggerEditorExport('docx');
+
+  const handlePrintA4 = async () => {
+    setExportMenuOpen(false);
+    await exportService.printDocument(currentCV);
+  };
+
+  const atsReport = computeCvCompletenessAndAts(currentCV);
+  const isLetterPaper = currentCV?.design?.pageSize === 'Letter';
+  const canvasPageWidthPx = isLetterPaper ? 816 : 794;
+  const canvasPageHeightPx = isLetterPaper ? 1056 : 1122;
 
   // Filter templates dynamically inside sidebar
   const filteredTemplates = templatesList.filter((tmpl) =>
@@ -1520,14 +1532,26 @@ export const CVEditorPage = () => {
                       </div>
                     </div>
 
-                    {/* ATS Badge */}
-                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+                    {/* Live ATS Readiness Score */}
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
                       <div className="flex items-center justify-between font-bold text-slate-800 dark:text-white">
-                        <span>ATS Compliance Score</span>
-                        <span className="text-emerald-600 font-mono">98 / 100</span>
+                        <span>ATS Readiness Score</span>
+                        <span
+                          className={`font-mono ${
+                            atsReport.score >= 80
+                              ? 'text-emerald-600'
+                              : atsReport.score >= 55
+                              ? 'text-amber-600'
+                              : 'text-rose-600'
+                          }`}
+                        >
+                          {atsReport.score} / 100
+                        </span>
                       </div>
                       <p className="text-[11px] text-slate-500">
-                        Semantic hierarchy passes Taleo, Workday, and BDJobs parsing algorithms.
+                        {atsReport.issues?.length > 0
+                          ? atsReport.issues[0]
+                          : 'Clean structure and complete sections ready for HR & ATS screening.'}
                       </p>
                     </div>
                   </div>
@@ -1795,6 +1819,17 @@ export const CVEditorPage = () => {
                         <div>
                           <div className="font-semibold">Download PDF</div>
                           <div className="text-[10px] text-slate-400">Vector print-ready</div>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handlePrintA4}
+                        className="w-full px-3.5 py-2 text-left hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-white flex items-center gap-2"
+                      >
+                        <Printer className="w-4 h-4 text-emerald-500" />
+                        <div>
+                          <div className="font-semibold">Print {isLetterPaper ? 'Letter' : 'A4'} Hard Copy</div>
+                          <div className="text-[10px] text-slate-400">Direct printer dialog</div>
                         </div>
                       </button>
                       <button
@@ -2226,16 +2261,16 @@ export const CVEditorPage = () => {
               >
                 <div className="w-fit min-w-full flex justify-center py-2">
                   <div
-                    className="shrink-0 transition-all duration-150 shadow-xl rounded-sm bg-white overflow-hidden"
+                    className="relative shrink-0 transition-all duration-150 shadow-xl rounded-sm bg-white overflow-hidden"
                     style={{
-                      width: `${Math.round(794 * previewScale)}px`,
-                      minHeight: `${Math.round(1123 * previewScale)}px`,
+                      width: `${Math.round(canvasPageWidthPx * previewScale)}px`,
+                      minHeight: `${Math.round(canvasPageHeightPx * previewScale)}px`,
                     }}
                   >
                     <div
                       style={{
-                        width: '794px',
-                        minHeight: '1123px',
+                        width: `${canvasPageWidthPx}px`,
+                        minHeight: `${canvasPageHeightPx}px`,
                         transform: `scale(${previewScale})`,
                         transformOrigin: 'top left',
                         boxSizing: 'border-box',
@@ -2247,6 +2282,17 @@ export const CVEditorPage = () => {
                         onOpenPhotoModal={() => setPhotoModalOpen(true)}
                       />
                     </div>
+                    {!onePageFit.isOnePageTemplate && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-dashed border-indigo-400/70 flex justify-end"
+                        style={{ top: `${Math.round(canvasPageHeightPx * previewScale)}px` }}
+                      >
+                        <span className="px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-indigo-600 text-white rounded-bl">
+                          Page 1 / Page 2 Break ({isLetterPaper ? 'Letter' : 'A4'})
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

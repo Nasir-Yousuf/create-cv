@@ -6,15 +6,10 @@
    ========================================================================== */
 @page {
   size: A4 portrait;
-  margin: 0 !important;
+  margin: 0;
 }
 
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 0 !important;
-  }
-
   html,
   body {
     margin: 0 !important;
@@ -84,8 +79,17 @@
   .cv-multi-page-sheet,
   #cv-export-sheet[data-one-page="false"] {
     height: auto !important;
+    min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
+  }
+
+  .cv-multi-page-sheet p,
+  .cv-multi-page-sheet li,
+  #cv-export-sheet[data-one-page="false"] p,
+  #cv-export-sheet[data-one-page="false"] li {
+    orphans: 3;
+    widows: 3;
   }
 }
 
@@ -120,8 +124,13 @@ h3 {
   --cv-item-gap: 0.45rem;
   --cv-line-height: 1.375;
   --cv-fit-scale: 1;
+  --cv-font-scale: 1;
+  --cv-page-margin: 14mm;
 }
 
+#cv-export-sheet.cv-one-page-sheet .space-y-6 > :not([hidden]) ~ :not([hidden]),
+#cv-export-sheet.cv-one-page-sheet .space-y-5 > :not([hidden]) ~ :not([hidden]),
+#cv-export-sheet.cv-one-page-sheet .space-y-4 > :not([hidden]) ~ :not([hidden]),
 #cv-export-sheet.cv-one-page-sheet .space-y-3 > :not([hidden]) ~ :not([hidden]),
 #cv-export-sheet.cv-one-page-sheet .space-y-2\.5 > :not([hidden]) ~ :not([hidden]),
 #cv-export-sheet.cv-one-page-sheet .space-y-2 > :not([hidden]) ~ :not([hidden]),

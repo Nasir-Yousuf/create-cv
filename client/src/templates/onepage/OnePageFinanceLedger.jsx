@@ -149,33 +149,27 @@ export const OnePageFinanceLedger = ({ cvData, onOpenPhotoModal }) => {
         </div>
       </div>
 
-      {/* 2. Ledger Highlight Bar (Certifications & Quantifiable Credentials) */}
-      <div
-        className="p-2.5 rounded-lg mb-3 border grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"
-        style={{
-          backgroundColor: `${tokens.primaryColor}08`,
-          borderColor: `${tokens.primaryColor}25`,
-        }}
-      >
-        <div className="space-y-0.5">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Licensure</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">
-            {certifications[0]?.name || 'CFA / CA / ACCA'}
-          </span>
+      {/* 2. Credentials Strip (rendered only when user has certifications) */}
+      {isVisible('certifications') && certifications.length > 0 && (
+        <div
+          className="p-2 rounded-lg mb-3 border flex flex-wrap gap-3 justify-center text-center"
+          style={{
+            backgroundColor: `${tokens.primaryColor}08`,
+            borderColor: `${tokens.primaryColor}25`,
+          }}
+        >
+          {certifications.slice(0, 4).map((cert, idx) => (
+            <div key={cert.id || idx} className="px-2">
+              <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                {cert.issuer || 'Credential'}
+              </span>
+              <span className="text-xs font-extrabold text-slate-900 block truncate max-w-[160px]">
+                {cert.name}
+              </span>
+            </div>
+          ))}
         </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Accounting Standards</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">IFRS &amp; US GAAP</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Enterprise ERP</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">SAP / Oracle / Finacle</span>
-        </div>
-        <div className="space-y-0.5 border-l border-slate-200">
-          <span className="text-[10px] uppercase font-bold text-slate-500 block">Quantitative Focus</span>
-          <span className="text-xs font-extrabold text-slate-900 block truncate">DCF / P&amp;L / FP&amp;A</span>
-        </div>
-      </div>
+      )}
 
       {/* 3. Main Stream */}
       <div className="space-y-3">

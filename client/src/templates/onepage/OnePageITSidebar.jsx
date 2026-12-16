@@ -50,7 +50,7 @@ export const OnePageITSidebar = ({ cvData, onOpenPhotoModal }) => {
 
   return (
     <div
-      className="flex min-h-[1060px] bg-white leading-snug"
+      className="flex min-h-full bg-white leading-snug"
       style={{
         fontFamily: `${tokens.bodyFont}, sans-serif`,
         color: tokens.bodyColor,
@@ -96,7 +96,7 @@ export const OnePageITSidebar = ({ cvData, onOpenPhotoModal }) => {
             className="text-[10px] font-bold uppercase tracking-widest pb-1 border-b font-mono"
             style={{ color: tokens.primaryColor, borderColor: '#cbd5e1' }}
           >
-            // Contact Endpoints
+            Contact Details
           </h3>
           <div className="space-y-1.5 text-[9.5px] font-mono text-slate-700 break-words">
             {personalInfo.email && (
@@ -145,7 +145,7 @@ export const OnePageITSidebar = ({ cvData, onOpenPhotoModal }) => {
               className="text-[10px] font-bold uppercase tracking-widest pb-1 border-b font-mono"
               style={{ color: tokens.primaryColor, borderColor: '#cbd5e1' }}
             >
-              // Tech Stack & Tooling
+              Technical Skills
             </h3>
             <div className="flex flex-wrap gap-1">
               {skills.map((s, idx) => (
@@ -167,7 +167,7 @@ export const OnePageITSidebar = ({ cvData, onOpenPhotoModal }) => {
               className="text-[10px] font-bold uppercase tracking-widest pb-1 border-b font-mono"
               style={{ color: tokens.primaryColor, borderColor: '#cbd5e1' }}
             >
-              // Verified Certs
+              Certifications
             </h3>
             <div className="space-y-1.5 text-[9.5px]">
               {certifications.slice(0, 4).map((cert, idx) => (
@@ -189,7 +189,7 @@ export const OnePageITSidebar = ({ cvData, onOpenPhotoModal }) => {
               className="text-[10px] font-bold uppercase tracking-widest pb-1 border-b font-mono"
               style={{ color: tokens.primaryColor, borderColor: '#cbd5e1' }}
             >
-              // Spoken Languages
+              Languages
             </h3>
             <div className="space-y-1 text-[9.5px] text-slate-700">
               {languages.map((l, idx) => (

@@ -49,7 +49,7 @@ export const OnePageFresherClean = ({ cvData, onOpenPhotoModal }) => {
 
   return (
     <div
-      className="px-7 py-6 bg-white leading-snug min-h-[1060px]"
+      className="px-7 py-6 bg-white leading-snug min-h-full"
       style={{
         fontFamily: `${tokens.bodyFont}, sans-serif`,
         color: tokens.bodyColor,

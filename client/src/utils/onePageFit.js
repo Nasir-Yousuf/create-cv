@@ -2,8 +2,9 @@ import { resolveTemplateMeta } from '@shared/constants/cvDefaults.js';
 
 export const A4_WIDTH_PX = 794;
 export const A4_HEIGHT_PX = 1122; // 297mm at 96 DPI = 1122.5px
+export const LETTER_WIDTH_PX = 816; // 8.5in at 96 DPI = 816px
 export const LETTER_HEIGHT_PX = 1056; // 11in at 96 DPI = 1056px
-export const MIN_READABLE_FIT_SCALE = 0.86;
+export const MIN_READABLE_FIT_SCALE = 0.88;
 
 const countWords = (text) =>
   String(text || '')
@@ -70,25 +71,33 @@ export const applyOnePageAutoFit = (sheetElement, isLetter = false) => {
   if (!sheetElement) return null;
 
   const targetHeight = isLetter ? LETTER_HEIGHT_PX : A4_HEIGHT_PX;
+  const pageWidthCss = isLetter ? '8.5in' : '210mm';
 
-  // Reset any previous auto-fit styles to measure pure natural height
+  // Reset any previous auto-fit & fixed height styles to measure pure natural content height
   sheetElement.style.setProperty('--cv-section-gap', '');
   sheetElement.style.setProperty('--cv-item-gap', '');
   sheetElement.style.setProperty('--cv-line-height', '');
   sheetElement.style.setProperty('--cv-fit-scale', '1');
+  sheetElement.style.setProperty('--cv-font-scale', '1');
   sheetElement.style.zoom = '1';
+  sheetElement.style.width = pageWidthCss;
+  sheetElement.style.height = 'auto';
+  sheetElement.style.minHeight = '0px';
   sheetElement.style.maxHeight = 'none';
   sheetElement.style.overflow = 'visible';
 
   const naturalHeight = sheetElement.scrollHeight || sheetElement.offsetHeight;
 
-  // Step A: Content fits within single page budget (1122px)
-  if (naturalHeight <= targetHeight + 3) {
+  // Step A: Content fits within single page budget
+  if (naturalHeight <= targetHeight - 2) {
     sheetElement.style.setProperty('--cv-section-gap', '0.75rem');
     sheetElement.style.setProperty('--cv-item-gap', '0.45rem');
     sheetElement.style.setProperty('--cv-line-height', '1.375');
     sheetElement.style.setProperty('--cv-fit-scale', '1');
+    sheetElement.style.setProperty('--cv-font-scale', '1');
     sheetElement.style.zoom = '1';
+    sheetElement.style.width = pageWidthCss;
+    sheetElement.style.height = isLetter ? '11in' : '297mm';
     sheetElement.style.maxHeight = `${targetHeight}px`;
     sheetElement.style.overflow = 'hidden';
 
@@ -109,9 +118,9 @@ export const applyOnePageAutoFit = (sheetElement, isLetter = false) => {
   const overflowPx = naturalHeight - targetHeight;
   const tighteningFactor = Math.min(1.0, Math.max(0.1, overflowPx / (targetHeight * 0.15)));
 
-  const sectionGapRem = (0.75 - tighteningFactor * 0.33).toFixed(3);
-  const itemGapRem = (0.45 - tighteningFactor * 0.20).toFixed(3);
-  const lineHeightVal = (1.375 - tighteningFactor * 0.155).toFixed(3);
+  const sectionGapRem = (0.75 - tighteningFactor * 0.35).toFixed(3);
+  const itemGapRem = (0.45 - tighteningFactor * 0.22).toFixed(3);
+  const lineHeightVal = (1.375 - tighteningFactor * 0.165).toFixed(3);
 
   const sectionGapStr = `${sectionGapRem}rem`;
   const itemGapStr = `${itemGapRem}rem`;
@@ -122,9 +131,12 @@ export const applyOnePageAutoFit = (sheetElement, isLetter = false) => {
 
   const tightenedHeight = sheetElement.scrollHeight || sheetElement.offsetHeight;
 
-  if (tightenedHeight <= targetHeight + 3) {
+  if (tightenedHeight <= targetHeight - 2) {
     sheetElement.style.setProperty('--cv-fit-scale', '1');
+    sheetElement.style.setProperty('--cv-font-scale', '1');
     sheetElement.style.zoom = '1';
+    sheetElement.style.width = pageWidthCss;
+    sheetElement.style.height = isLetter ? '11in' : '297mm';
     sheetElement.style.maxHeight = `${targetHeight}px`;
     sheetElement.style.overflow = 'hidden';
 
@@ -141,19 +153,23 @@ export const applyOnePageAutoFit = (sheetElement, isLetter = false) => {
     };
   }
 
-  // Step C: Content still overflows -> apply proportional layout scale down to minimum floor 0.86
-  const rawScale = (targetHeight - 2) / tightenedHeight;
+  // Step C: Content still overflows -> apply proportional scale down to minimum floor 0.88
+  // Compensate width so zoomed sheet still spans full physical 210mm / 8.5in edge-to-edge.
+  const rawScale = (targetHeight - 4) / tightenedHeight;
   const fitScale = Math.max(MIN_READABLE_FIT_SCALE, Math.min(1.0, Math.floor(rawScale * 1000) / 1000));
 
   sheetElement.style.setProperty('--cv-fit-scale', String(fitScale));
+  sheetElement.style.setProperty('--cv-font-scale', String(fitScale));
   sheetElement.style.zoom = String(fitScale);
-  sheetElement.style.maxHeight = `${targetHeight}px`;
+  sheetElement.style.width = `calc(${pageWidthCss} / ${fitScale})`;
+  sheetElement.style.height = `calc(${isLetter ? '11in' : '297mm'} / ${fitScale})`;
+  sheetElement.style.maxHeight = `calc(${targetHeight}px / ${fitScale})`;
   sheetElement.style.overflow = 'hidden';
 
-  // Step D: Detect if content overflows beyond the minimum readable scale floor of 0.86
+  // Step D: Detect if content overflows beyond the minimum readable scale floor of 0.88
   const scaledContentHeight = tightenedHeight * fitScale;
   const isOverflowingBeyondLimit = Boolean(
-    scaledContentHeight > targetHeight + 10 || naturalHeight > targetHeight * 1.30
+    scaledContentHeight > targetHeight + 6 || naturalHeight > targetHeight * 1.25
   );
 
   return {
@@ -175,16 +191,29 @@ export const applyOnePageAutoFit = (sheetElement, isLetter = false) => {
  */
 export const analyzeOnePageFit = (cvData, sheetElement = null) => {
   const meta = resolveTemplateMeta(cvData?.templateId);
+  const pageMode = cvData?.design?.pageMode || 'auto';
   const isOnePage =
-    cvData?.isOnePage !== undefined
-      ? Boolean(cvData.isOnePage)
-      : Boolean(
-          meta?.isOnePage ||
-            cvData?.category === 'One-Page CVs' ||
-            meta?.categories?.includes('One-Page CVs')
-        );
+    pageMode === 'multipage'
+      ? false
+      : cvData?.isOnePage !== undefined
+        ? Boolean(cvData.isOnePage)
+        : Boolean(
+            meta?.isOnePage ||
+              cvData?.category === 'One-Page CVs' ||
+              meta?.categories?.includes('One-Page CVs')
+          );
 
   if (!isOnePage) {
+    if (sheetElement && sheetElement.style) {
+      const isLetter = cvData?.design?.pageSize === 'Letter';
+      sheetElement.style.zoom = '1';
+      sheetElement.style.width = isLetter ? '8.5in' : '210mm';
+      sheetElement.style.height = 'auto';
+      sheetElement.style.maxHeight = 'none';
+      sheetElement.style.overflow = 'visible';
+      sheetElement.style.setProperty('--cv-fit-scale', '1');
+      sheetElement.style.setProperty('--cv-font-scale', '1');
+    }
     return {
       isOnePageTemplate: false,
       isOverflowingBeyondLimit: false,

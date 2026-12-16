@@ -102,14 +102,35 @@ export const DEFAULT_DESIGN_TOKENS = {
   badgeBgColor: '#eff6ff',
   fontHeading: 'Inter',
   fontBody: 'Inter',
-  baseFontSize: '14px',
-  lineHeight: 1.5,
+  baseFontSize: '13px',
+  lineHeight: 1.4,
   letterSpacing: '0px',
   paragraphSpacing: '8px',
-  pageMargin: '24px',
-  sectionSpacing: '16px',
+  pageMargin: '14mm',
+  sectionSpacing: '14px',
   columnRatio: '35/65',
   dividerThickness: '1px',
+};
+
+/**
+ * Resolves consistent physical page margin in millimeters (safe for A4/Letter printers).
+ */
+export const resolvePageMarginMm = (cvData = {}) => {
+  const margins = cvData?.design?.margins;
+  if (margins === 'compact') return 10;
+  if (margins === 'spacious' || margins === 'wide') return 18;
+  if (margins === 'normal') return 14;
+
+  const raw = String(cvData?.designTokens?.pageMargin || cvData?.design?.pageMargin || '').trim().toLowerCase();
+  if (raw.endsWith('mm')) {
+    const mm = parseFloat(raw);
+    if (Number.isFinite(mm)) return Math.min(25, Math.max(8, mm));
+  }
+  if (raw.endsWith('px')) {
+    const px = parseFloat(raw);
+    if (Number.isFinite(px)) return Math.min(22, Math.max(9, Math.round((px / 3.7795) * 2)));
+  }
+  return 14;
 };
 
 export const DEFAULT_SECTION_CONFIG = [
@@ -469,12 +490,22 @@ export const normalizeCvData = (raw = {}) => {
         .filter(Boolean),
     }));
 
-  const declaration =
+  const rawDecl =
     typeof src.declaration === 'string'
       ? { enabled: Boolean(src.declaration.trim()), text: src.declaration.trim(), signedBy: personalInfo.fullName || '' }
-      : {
-          ...toPlainObject(src.declaration),
-        };
+      : toPlainObject(src.declaration);
+  const declText = rawDecl.text || rawDecl.statement || '';
+  const declSignedBy = rawDecl.signedBy || rawDecl.signatureName || '';
+  const declaration = {
+    ...rawDecl,
+    text: declText,
+    statement: declText,
+    signedBy: declSignedBy,
+    signatureName: declSignedBy,
+    place: rawDecl.place || '',
+    date: rawDecl.date || '',
+    enabled: rawDecl.enabled !== undefined ? Boolean(rawDecl.enabled) : Boolean(declText || declSignedBy),
+  };
 
   // Section Configuration Normalization & Ordering
   const rawOrder = Array.isArray(rawDesign.sectionOrder) && rawDesign.sectionOrder.length > 0
@@ -525,6 +556,12 @@ export const normalizeCvData = (raw = {}) => {
     });
   }
 
+  const resolvedMargins = ['compact', 'normal', 'spacious', 'wide'].includes(rawDesign.margins)
+    ? rawDesign.margins
+    : 'normal';
+  const defaultMarginMm =
+    resolvedMargins === 'compact' ? '10mm' : resolvedMargins === 'spacious' || resolvedMargins === 'wide' ? '18mm' : '14mm';
+
   // Design Tokens Normalization
   const designTokens = {
     ...DEFAULT_DESIGN_TOKENS,
@@ -539,11 +576,11 @@ export const normalizeCvData = (raw = {}) => {
     badgeBgColor: normalizeHexColor(rawDesignTokens.badgeBgColor || rawDesign.badgeBgColor || DEFAULT_DESIGN_TOKENS.badgeBgColor),
     fontHeading: rawDesignTokens.fontHeading || rawDesign.fontFamily || DEFAULT_DESIGN_TOKENS.fontHeading,
     fontBody: rawDesignTokens.fontBody || rawDesign.fontFamily || DEFAULT_DESIGN_TOKENS.fontBody,
-    baseFontSize: rawDesignTokens.baseFontSize || (rawDesign.fontSize === 'small' ? '12px' : rawDesign.fontSize === 'large' ? '16px' : DEFAULT_DESIGN_TOKENS.baseFontSize),
+    baseFontSize: rawDesignTokens.baseFontSize || (rawDesign.fontSize === 'small' ? '12px' : rawDesign.fontSize === 'large' ? '15px' : DEFAULT_DESIGN_TOKENS.baseFontSize),
     lineHeight: typeof rawDesignTokens.lineHeight === 'number' ? rawDesignTokens.lineHeight : DEFAULT_DESIGN_TOKENS.lineHeight,
     letterSpacing: rawDesignTokens.letterSpacing || DEFAULT_DESIGN_TOKENS.letterSpacing,
     paragraphSpacing: rawDesignTokens.paragraphSpacing || DEFAULT_DESIGN_TOKENS.paragraphSpacing,
-    pageMargin: rawDesignTokens.pageMargin || DEFAULT_DESIGN_TOKENS.pageMargin,
+    pageMargin: rawDesignTokens.pageMargin || rawDesign.pageMargin || defaultMarginMm,
     sectionSpacing: rawDesignTokens.sectionSpacing || DEFAULT_DESIGN_TOKENS.sectionSpacing,
     columnRatio: rawDesignTokens.columnRatio || rawDesign.columnRatio || DEFAULT_DESIGN_TOKENS.columnRatio,
     dividerThickness: rawDesignTokens.dividerThickness || DEFAULT_DESIGN_TOKENS.dividerThickness,
@@ -557,7 +594,10 @@ export const normalizeCvData = (raw = {}) => {
     backgroundColor: designTokens.backgroundColor,
     fontFamily: designTokens.fontHeading,
     columnRatio: designTokens.columnRatio,
+    margins: resolvedMargins,
+    pageMargin: designTokens.pageMargin,
     pageSize: rawDesign.pageSize === 'Letter' ? 'Letter' : 'A4',
+    pageMode: ['auto', 'onepage', 'multipage'].includes(rawDesign.pageMode) ? rawDesign.pageMode : 'auto',
     sectionOrder: sectionConfig.filter((s) => s.visible !== false).map((s) => s.id),
   };
 
@@ -719,4 +759,44 @@ export const formatFontStack = (rawFontFamily, isBangla = false) => {
     return `${cleaned}${banglaFallbacks}`;
   }
   return `'${cleaned}'${banglaFallbacks}, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
+};
+
+/**
+ * Evaluates CV completeness and ATS readiness dynamically from user content.
+ */
+export const computeCvCompletenessAndAts = (rawCvData = {}) => {
+  const cv = normalizeCvData(rawCvData);
+  const p = cv.personalInfo || {};
+  const checks = [];
+  let earned = 0;
+  const maxPoints = 100;
+
+  const addCheck = (id, label, passed, weight, tip) => {
+    if (passed) earned += weight;
+    checks.push({ id, label, passed: Boolean(passed), weight, tip });
+  };
+
+  addCheck('name', 'Full Name provided', Boolean(p.fullName?.trim()), 12, 'Enter your full legal name in Personal Info.');
+  addCheck('title', 'Target Job Title / Headline', Boolean(p.jobTitle?.trim()), 10, 'Add a clear target role so recruiters know what position you are applying for.');
+  addCheck('contact', 'Email & Phone reachable', Boolean(p.email?.trim() && p.phone?.trim()), 15, 'Include both a professional email address and an active phone number.');
+
+  const summaryLen = (p.summary || cv.careerObjective || '').trim().length;
+  addCheck('summary', 'Concise Summary / Objective', summaryLen >= 80 && summaryLen <= 600, 15, 'Aim for 2–4 crisp sentences (120–450 characters).');
+
+  const hasExp = cv.experience.length > 0 || cv.internships.length > 0;
+  const hasEdu = cv.education.length > 0;
+  addCheck('education', 'Education section filled', hasEdu, 15, 'List your highest degree/diploma with institution and passing year.');
+  addCheck('experience_or_projects', 'Experience or Projects included', hasExp || cv.projects.length > 0, 15, 'Add work history, internships, or key academic/practical projects.');
+  addCheck('skills', 'Relevant Skills listed (3+)', cv.skills.length >= 3, 10, 'Add at least 3 concrete skills matching the job posting.');
+
+  const allExpDated = cv.experience.every((e) => e.startDate || e.endDate || e.current);
+  const allBulletsCrisp = cv.experience.every((e) =>
+    (e.highlights || []).every((h) => String(h).trim().length <= 240)
+  );
+  addCheck('formatting', 'Consistent dates & concise bullets', allExpDated && allBulletsCrisp, 8, 'Include dates on every role and keep bullet points under 2 lines.');
+
+  const score = Math.min(100, Math.round((earned / maxPoints) * 100));
+  const warnings = checks.filter((c) => !c.passed).map((c) => c.tip);
+
+  return { score, checks, warnings };
 };
