@@ -207,8 +207,6 @@ const BLANK_SAMPLE = {
   title: "My Professional Resume",
   personalInfo: {
     ...BLANK_CV_DATA.personalInfo,
-    phone: "+880 ",
-    location: "Dhaka, Bangladesh",
   },
 };
 
@@ -219,6 +217,8 @@ export const QuickCVWizard = () => {
   const cvData = useSelector(
     (state) => state.cv.currentCV || state.cv.present || {},
   );
+  const cvId = useSelector((state) => state.cv.cvId);
+  const isDirty = useSelector((state) => state.cv.isDirty);
 
   const [templatesList, setTemplatesList] = useState(TEMPLATES_REGISTRY);
   const [categoriesList, setCategoriesList] = useState(TEMPLATE_CATEGORIES);
@@ -243,7 +243,6 @@ export const QuickCVWizard = () => {
   const [windowWidth, setWindowWidth] = useState(
     typeof window !== "undefined" ? window.innerWidth : 1200,
   );
-  const [showSampleInInputs, setShowSampleInInputs] = useState(false);
   const activePersonaId = cvData.profileType || "student";
   const currentPersona = getPersonaById(activePersonaId);
   const personaIconsMap = {
@@ -309,74 +308,25 @@ export const QuickCVWizard = () => {
     Math.max(0.25, (windowWidth - 48) / 794),
   );
 
-  // Collect sample strings from default templates so users never have to backspace pre-filled demo text,
-  // while excluding common real-world words (e.g. "Science", "Dhaka") so user typing is never erased.
-  const SAMPLE_DUMMY_STRINGS = useMemo(() => {
-    const COMMON_REAL_WORDS = new Set([
-      "Science",
-      "Business Studies",
-      "Humanities",
-      "Arts",
-      "Commerce",
-      "Computer Science",
-      "Dhaka",
-      "Bangladesh",
-      "Bangladeshi",
-      "Male",
-      "Female",
-      "Single",
-      "Married",
-      "Islam",
-    ]);
-
-    const strings = new Set([
-      "Degree / Certificate",
-      "University / Board",
-      "Field / Major",
-      "CGPA 3.80",
-      "Job Title",
-      "Company Name",
-      "Key responsibilities and achievements...",
-      "Tahmidur Rahman",
-      "https://linkedin.com/in/tahmidrahman",
-    ]);
-
-    const addIfDemo = (val) => {
-      if (typeof val !== "string") return;
-      const trimmed = val.trim();
-      if (!trimmed || COMMON_REAL_WORDS.has(trimmed)) return;
-      strings.add(trimmed);
-    };
-
-    const collectFromCV = (cv) => {
-      if (!cv) return;
-      Object.values(cv.personalInfo || {}).forEach(addIfDemo);
-      Object.values(cv.personalDetails || {}).forEach(addIfDemo);
-      (cv.education || []).forEach((edu) => {
-        ["degree", "institution", "fieldOfStudy", "grade", "description", "location"].forEach((k) => {
-          addIfDemo(edu?.[k]);
-        });
-      });
-      (cv.experience || []).forEach((exp) => {
-        ["jobTitle", "company", "location", "description"].forEach((k) => {
-          addIfDemo(exp?.[k]);
-        });
-      });
-    };
-
-    collectFromCV(FRESHER_ONE_PAGE_CV);
-    collectFromCV(TAHMIDUR_RAHMAN_CV);
-    collectFromCV(DANIEL_CARTER_CV);
-    collectFromCV(FRESHER_SAMPLE);
-    return strings;
+  // Start wizard form with clean blank inputs if Redux only holds the untouched initial demo CV
+  useEffect(() => {
+    try {
+      const hasSavedDraft =
+        typeof window !== "undefined" &&
+        window.localStorage &&
+        Boolean(localStorage.getItem("resumecraft_draft"));
+      if (
+        !hasSavedDraft &&
+        !cvId &&
+        !isDirty &&
+        cvData?.personalInfo?.fullName === INITIAL_CV_DATA.personalInfo.fullName
+      ) {
+        dispatch(setCVData({ ...BLANK_SAMPLE }));
+      }
+    } catch {
+      // Ignore storage access errors
+    }
   }, []);
-
-  // Clean empty input value for user if it's currently holding a dummy template string
-  const getInputValue = (val) => {
-    if (showSampleInInputs) return val || "";
-    if (!val || SAMPLE_DUMMY_STRINGS.has(val)) return "";
-    return val;
-  };
 
   // Get clean CV Data for template preview card or export without injecting ghost sample sections
   const getTemplateCVData = (template, { forPreviewOnly = false } = {}) => {
@@ -388,21 +338,19 @@ export const QuickCVWizard = () => {
       template.id?.startsWith("bd-") ||
       template.id === "onepage-bd-compact";
 
-    const userPersonalInfo = { ...cvData.personalInfo };
+    const userPersonalInfo = cvData.personalInfo || {};
     const hasUserEnteredData = Boolean(
-      (userPersonalInfo.fullName && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.fullName)) ||
-        (userPersonalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.jobTitle)) ||
-        (userPersonalInfo.email && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.email)) ||
-        (userPersonalInfo.summary && !SAMPLE_DUMMY_STRINGS.has(userPersonalInfo.summary)) ||
+      userPersonalInfo.fullName?.trim() ||
+        userPersonalInfo.jobTitle?.trim() ||
+        userPersonalInfo.email?.trim() ||
+        userPersonalInfo.phone?.trim() ||
+        userPersonalInfo.location?.trim() ||
+        userPersonalInfo.summary?.trim() ||
         (cvData.experience || []).some(
-          (e) =>
-            (e.jobTitle && !SAMPLE_DUMMY_STRINGS.has(e.jobTitle)) ||
-            (e.company && !SAMPLE_DUMMY_STRINGS.has(e.company)),
+          (e) => e?.jobTitle?.trim() || e?.company?.trim() || e?.description?.trim(),
         ) ||
         (cvData.education || []).some(
-          (e) =>
-            (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
-            (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution)),
+          (e) => e?.degree?.trim() || e?.institution?.trim() || e?.fieldOfStudy?.trim(),
         ) ||
         (cvData.skills || []).length > 0 ||
         (cvData.projects || []).length > 0 ||
@@ -508,26 +456,17 @@ export const QuickCVWizard = () => {
     setIsGeneratingBio(true);
     try {
       const cleanEdu = (education || []).filter(
-        (e) =>
-          (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
-          (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution))
+        (e) => e?.degree?.trim() || e?.institution?.trim()
       );
       const cleanExp = (experience || []).filter(
-        (x) =>
-          (x.jobTitle && !SAMPLE_DUMMY_STRINGS.has(x.jobTitle)) ||
-          (x.company && !SAMPLE_DUMMY_STRINGS.has(x.company))
+        (x) => x?.jobTitle?.trim() || x?.company?.trim()
       );
       const cleanRole =
         preset?.role ||
-        (personalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(personalInfo.jobTitle)
-          ? personalInfo.jobTitle
-          : "") ||
-        cleanExp[0]?.jobTitle ||
+        personalInfo.jobTitle?.trim() ||
+        cleanExp[0]?.jobTitle?.trim() ||
         "";
-      const cleanSummary =
-        personalInfo.summary && !SAMPLE_DUMMY_STRINGS.has(personalInfo.summary)
-          ? personalInfo.summary
-          : "";
+      const cleanSummary = personalInfo.summary?.trim() || "";
 
       const res = await aiService.improveSummary({
         text: cleanSummary,
@@ -537,10 +476,7 @@ export const QuickCVWizard = () => {
           profileType: activePersonaId,
           personalInfo: {
             jobTitle: cleanRole,
-            location:
-              personalInfo.location && !SAMPLE_DUMMY_STRINGS.has(personalInfo.location)
-                ? personalInfo.location
-                : "",
+            location: personalInfo.location?.trim() || "",
             summary: cleanSummary,
           },
           education: cleanEdu,
@@ -566,21 +502,13 @@ export const QuickCVWizard = () => {
       throw new Error("No AI options returned");
     } catch {
       const cleanEdu = (education || []).filter(
-        (e) =>
-          (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
-          (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution))
+        (e) => e?.degree?.trim() || e?.institution?.trim()
       );
       const cleanExp = (experience || []).filter(
-        (x) =>
-          (x.jobTitle && !SAMPLE_DUMMY_STRINGS.has(x.jobTitle)) ||
-          (x.company && !SAMPLE_DUMMY_STRINGS.has(x.company))
+        (x) => x?.jobTitle?.trim() || x?.company?.trim()
       );
-      const cleanRole =
-        personalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(personalInfo.jobTitle)
-          ? personalInfo.jobTitle
-          : "";
       const generated = generateSmartBio(
-        cleanRole,
+        personalInfo.jobTitle?.trim() || "",
         cleanEdu,
         cleanExp,
         preset,
@@ -821,7 +749,6 @@ export const QuickCVWizard = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setShowSampleInInputs(true);
                   if (activePersonaId === 'student') {
                     dispatch(setCVData({ ...FRESHER_SAMPLE }));
                   } else if (activePersonaId === 'bd_jobs') {
@@ -904,7 +831,7 @@ export const QuickCVWizard = () => {
                       if (p.id === 'bd_jobs') {
                         setShowBDDetails(true);
                       }
-                      if (!personalInfo.jobTitle || SAMPLE_DUMMY_STRINGS.has(personalInfo.jobTitle)) {
+                      if (!personalInfo.jobTitle) {
                         dispatch(updatePersonalInfo({ jobTitle: p.sampleRole }));
                       }
                     }}
@@ -995,7 +922,6 @@ export const QuickCVWizard = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setShowSampleInInputs(true);
                     dispatch(setCVData({ ...TAHMIDUR_RAHMAN_CV }));
                   }}
                   className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300 transition-colors cursor-pointer"
@@ -1006,7 +932,6 @@ export const QuickCVWizard = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    setShowSampleInInputs(false);
                     dispatch(setCVData({ ...BLANK_SAMPLE }));
                   }}
                   className="text-xs font-medium px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/30 text-slate-600 dark:text-slate-400 transition-colors cursor-pointer"
@@ -1094,7 +1019,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalInfo.fullName)}
+                    value={personalInfo.fullName || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalInfo({ fullName: e.target.value }))
                     }
@@ -1110,7 +1035,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalInfo.jobTitle)}
+                    value={personalInfo.jobTitle || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalInfo({ jobTitle: e.target.value }))
                     }
@@ -1125,7 +1050,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="email"
-                    value={getInputValue(personalInfo.email)}
+                    value={personalInfo.email || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalInfo({ email: e.target.value }))
                     }
@@ -1140,7 +1065,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="tel"
-                    value={getInputValue(personalInfo.phone)}
+                    value={personalInfo.phone || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalInfo({ phone: e.target.value }))
                     }
@@ -1155,7 +1080,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalInfo.location)}
+                    value={personalInfo.location || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalInfo({ location: e.target.value }))
                     }
@@ -1170,7 +1095,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalInfo.linkedin)}
+                    value={personalInfo.linkedin || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalInfo({ linkedin: e.target.value }))
                     }
@@ -1228,7 +1153,7 @@ export const QuickCVWizard = () => {
 
             <textarea
               rows={3}
-              value={getInputValue(personalInfo.summary)}
+              value={personalInfo.summary || ""}
               onChange={(e) =>
                 dispatch(updatePersonalInfo({ summary: e.target.value }))
               }
@@ -1270,7 +1195,7 @@ export const QuickCVWizard = () => {
 
             <div className="space-y-3">
               {education.map((edu, idx) => {
-                const eduPlaceholders = getEducationPlaceholders(getInputValue(edu.degree));
+                const eduPlaceholders = getEducationPlaceholders(edu.degree || "");
                 return (
                 <div
                   key={edu.id || idx}
@@ -1279,7 +1204,7 @@ export const QuickCVWizard = () => {
                   <div className="sm:col-span-3">
                     <input
                       type="text"
-                      value={getInputValue(edu.degree)}
+                      value={edu.degree || ""}
                       onChange={(e) =>
                         dispatch(
                           updateEducation({
@@ -1295,7 +1220,7 @@ export const QuickCVWizard = () => {
                   <div className="sm:col-span-4">
                     <input
                       type="text"
-                      value={getInputValue(edu.institution)}
+                      value={edu.institution || ""}
                       onChange={(e) =>
                         dispatch(
                           updateEducation({
@@ -1311,7 +1236,7 @@ export const QuickCVWizard = () => {
                   <div className="sm:col-span-2">
                     <input
                       type="text"
-                      value={getInputValue(edu.fieldOfStudy)}
+                      value={edu.fieldOfStudy || ""}
                       onChange={(e) =>
                         dispatch(
                           updateEducation({
@@ -1327,7 +1252,7 @@ export const QuickCVWizard = () => {
                   <div className="sm:col-span-2">
                     <input
                       type="text"
-                      value={getInputValue(edu.grade)}
+                      value={edu.grade || ""}
                       onChange={(e) =>
                         dispatch(
                           updateEducation({
@@ -1398,7 +1323,7 @@ export const QuickCVWizard = () => {
                     <div className="sm:col-span-4">
                       <input
                         type="text"
-                        value={getInputValue(exp.jobTitle)}
+                        value={exp.jobTitle || ""}
                         onChange={(e) =>
                           dispatch(
                             updateExperience({
@@ -1414,7 +1339,7 @@ export const QuickCVWizard = () => {
                     <div className="sm:col-span-4">
                       <input
                         type="text"
-                        value={getInputValue(exp.company)}
+                        value={exp.company || ""}
                         onChange={(e) =>
                           dispatch(
                             updateExperience({
@@ -1427,37 +1352,38 @@ export const QuickCVWizard = () => {
                         className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
                     </div>
-                    <div className="sm:col-span-3">
+                    <div className="sm:col-span-3 grid grid-cols-2 gap-1.5">
                       <input
                         type="text"
-                        value={
-                          getInputValue(exp.jobTitle) ||
-                          getInputValue(exp.company) ||
-                          (exp.startDate && !SAMPLE_DUMMY_STRINGS.has(exp.startDate)) ||
-                          (exp.endDate && !SAMPLE_DUMMY_STRINGS.has(exp.endDate))
-                            ? exp.startDate || exp.endDate || exp.current
-                              ? `${exp.startDate || ""}${exp.startDate || exp.endDate || exp.current ? " – " : ""}${exp.current ? "Present" : exp.endDate || ""}`
-                              : ""
-                            : ""
+                        value={exp.startDate || ""}
+                        onChange={(e) =>
+                          dispatch(
+                            updateExperience({
+                              index: idx,
+                              data: { startDate: e.target.value },
+                            }),
+                          )
                         }
+                        placeholder="Start (2021)"
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      />
+                      <input
+                        type="text"
+                        value={exp.current ? "Present" : exp.endDate || ""}
                         onChange={(e) => {
-                          const raw = e.target.value;
-                          const parts = raw.split(/[–-]/);
-                          const start = parts[0]?.trim() || "";
-                          const end = parts[1]?.trim() || "";
+                          const val = e.target.value;
                           dispatch(
                             updateExperience({
                               index: idx,
                               data: {
-                                startDate: start,
-                                endDate: end,
-                                current: end.toLowerCase() === "present",
+                                endDate: val,
+                                current: val.trim().toLowerCase() === "present",
                               },
                             }),
                           );
                         }}
-                        placeholder="2021 – Present"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        placeholder="End (Present)"
+                        className="w-full px-2 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
                     </div>
                     <div className="sm:col-span-1 flex justify-end">
@@ -1475,7 +1401,7 @@ export const QuickCVWizard = () => {
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      value={getInputValue(exp.description)}
+                      value={exp.description || ""}
                       onChange={(e) =>
                         dispatch(
                           updateExperience({
@@ -1623,7 +1549,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalDetails.fatherName)}
+                    value={personalDetails.fatherName || ""}
                     onChange={(e) =>
                       dispatch(
                         updatePersonalDetails({ fatherName: e.target.value }),
@@ -1640,7 +1566,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalDetails.motherName)}
+                    value={personalDetails.motherName || ""}
                     onChange={(e) =>
                       dispatch(
                         updatePersonalDetails({ motherName: e.target.value }),
@@ -1657,7 +1583,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalDetails.dob)}
+                    value={personalDetails.dob || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalDetails({ dob: e.target.value }))
                     }
@@ -1672,7 +1598,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalDetails.nid)}
+                    value={personalDetails.nid || ""}
                     onChange={(e) =>
                       dispatch(updatePersonalDetails({ nid: e.target.value }))
                     }
@@ -1711,7 +1637,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalDetails.religion)}
+                    value={personalDetails.religion || ""}
                     onChange={(e) =>
                       dispatch(
                         updatePersonalDetails({ religion: e.target.value }),
@@ -1728,7 +1654,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={getInputValue(personalDetails.permanentAddress)}
+                    value={personalDetails.permanentAddress || ""}
                     onChange={(e) =>
                       dispatch(
                         updatePersonalDetails({
