@@ -98,9 +98,15 @@ export const PRESET_ROLES = [
 ];
 
 /**
- * Generate fallback bio / summary based on role
+ * Generate fallback bio / summary based on role, education, experience, and skills
  */
-export const generateSmartBio = (jobTitle = '', education = [], experience = [], rolePreset = null) => {
+export const generateSmartBio = (
+  jobTitle = '',
+  education = [],
+  experience = [],
+  rolePreset = null,
+  skills = []
+) => {
   const title = (jobTitle || '').trim().toLowerCase();
 
   if (rolePreset && rolePreset.bios) {
@@ -108,54 +114,94 @@ export const generateSmartBio = (jobTitle = '', education = [], experience = [],
     return rolePreset.bios[randomIdx];
   }
 
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  const validEdu = (education || []).filter((e) => e?.degree || e?.institution);
+  const validExp = (experience || []).filter((x) => x?.jobTitle || x?.company);
+  const validSkills = (skills || [])
+    .map((s) => (typeof s === 'string' ? s : s?.name))
+    .filter(Boolean);
+
+  // If the user has provided real education, experience, or skills, build a personalized bio
+  if (validEdu.length > 0 || validExp.length > 0 || validSkills.length > 0) {
+    const displayTitle = (jobTitle || '').trim() || validExp[0]?.jobTitle || 'Professional';
+    const topEdu = validEdu[0];
+    const eduPhrase = topEdu
+      ? [topEdu.degree, topEdu.institution ? `from ${topEdu.institution}` : '']
+          .filter(Boolean)
+          .join(' ')
+      : '';
+    const topExp = validExp[0];
+    const expPhrase = topExp
+      ? [topExp.jobTitle, topExp.company ? `at ${topExp.company}` : ''].filter(Boolean).join(' ')
+      : '';
+    const skillPhrase = validSkills.slice(0, 4).join(', ');
+
+    const templates = [
+      [
+        `${displayTitle}${eduPhrase ? ` holding ${eduPhrase}` : ''}${expPhrase ? `, with practical experience as ${expPhrase}` : ''}.`,
+        skillPhrase ? `Skilled in ${skillPhrase}, with a focus on delivering dependable, high-quality work.` : 'Committed to clear communication, structured problem-solving, and continuous growth.',
+      ].join(' '),
+      [
+        `${expPhrase ? `Experienced ${displayTitle} (${expPhrase})` : `Motivated ${displayTitle}`}${eduPhrase ? ` backed by ${eduPhrase}` : ''}.`,
+        skillPhrase ? `Adept at applying ${skillPhrase} to streamline workflows and support team goals.` : 'Focused on operational reliability, teamwork, and measurable results.',
+      ].join(' '),
+      [
+        `Goal-oriented ${displayTitle}${eduPhrase ? ` with a foundation in ${eduPhrase}` : ''}.`,
+        expPhrase ? `Brings hands-on background as ${expPhrase}` : 'Ready to contribute fresh energy and disciplined execution',
+        skillPhrase ? `alongside core strengths in ${skillPhrase}.` : 'to a collaborative organization.',
+      ].join(' '),
+    ];
+
+    return pick(templates);
+  }
+
   if (title.includes('hotel') || title.includes('hospitality') || title.includes('front office') || title.includes('concierge') || title.includes('f&b') || title.includes('banquet')) {
     const hosp = PRESET_ROLES.find((r) => r.category === 'Hospitality & Tourism');
-    if (hosp) return hosp.bios[Math.floor(Math.random() * hosp.bios.length)];
+    if (hosp) return pick(hosp.bios);
   }
 
   if (title.includes('ict') || title.includes('network') || title.includes('sysadmin') || title.includes('system admin') || title.includes('cyber')) {
     const ict = PRESET_ROLES.find((r) => r.category === 'ICT & Infrastructure');
-    if (ict) return ict.bios[Math.floor(Math.random() * ict.bios.length)];
+    if (ict) return pick(ict.bios);
   }
 
   if (title.includes('web') || title.includes('frontend') || title.includes('backend') || title.includes('full-stack') || title.includes('full stack')) {
     const web = PRESET_ROLES.find((r) => r.category === 'Web Development');
-    if (web) return web.bios[Math.floor(Math.random() * web.bios.length)];
+    if (web) return pick(web.bios);
   }
 
   if (title.includes('software') || title.includes('developer') || title.includes('engineer') || title.includes('programmer')) {
-    const list = PRESET_ROLES[0].bios;
-    return list[Math.floor(Math.random() * list.length)];
+    return pick(PRESET_ROLES[0].bios);
   }
 
   if (title.includes('bank') || title.includes('finance') || title.includes('account') || title.includes('audit') || title.includes('credit')) {
-    const list = PRESET_ROLES[1].bios;
-    return list[Math.floor(Math.random() * list.length)];
+    return pick(PRESET_ROLES[1].bios);
   }
 
-  if (title.includes('fresher') || title.includes('graduate') || title.includes('intern') || title.includes('entry') || (!experience || experience.length === 0)) {
-    const list = PRESET_ROLES[2].bios;
-    return list[Math.floor(Math.random() * list.length)];
+  if (title.includes('fresher') || title.includes('graduate') || title.includes('intern') || title.includes('entry')) {
+    return pick(PRESET_ROLES[2].bios);
   }
 
   if (title.includes('director') || title.includes('manager') || title.includes('executive') || title.includes('lead') || title.includes('head')) {
-    const list = PRESET_ROLES[3].bios;
-    return list[Math.floor(Math.random() * list.length)];
+    return pick(PRESET_ROLES[3].bios);
   }
 
   if (title.includes('market') || title.includes('sales') || title.includes('business development') || title.includes('seo') || title.includes('growth')) {
-    const list = PRESET_ROLES[4].bios;
-    return list[Math.floor(Math.random() * list.length)];
+    return pick(PRESET_ROLES[4].bios);
   }
 
   if (title.includes('doctor') || title.includes('medical') || title.includes('nurse') || title.includes('clinical') || title.includes('health')) {
-    const list = PRESET_ROLES[5].bios;
-    return list[Math.floor(Math.random() * list.length)];
+    const med = PRESET_ROLES.find((r) => r.category === 'Healthcare');
+    if (med) return pick(med.bios);
   }
 
-  const latestDegree = education?.[0]?.degree || 'higher education';
-  const displayTitle = jobTitle || 'Professional';
-  return `Dedicated and analytical ${displayTitle} with a solid background in ${latestDegree}. Proven track record in streamlining operational workflows, managing client deliverables under pressure, and maintaining high standards of quality and teamwork.`;
+  const displayTitle = (jobTitle || '').trim() || 'Professional';
+  return pick([
+    `Adaptable ${displayTitle} focused on delivering dependable results, collaborating effectively across teams, and maintaining high professional standards.`,
+    `Proactive ${displayTitle} with strong organizational and problem-solving skills, committed to continuous improvement and quality execution.`,
+    `Resourceful ${displayTitle} ready to contribute structured thinking, clear communication, and reliable support to organizational objectives.`,
+  ]);
 };
 
 /**

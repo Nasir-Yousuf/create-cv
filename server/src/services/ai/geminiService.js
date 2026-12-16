@@ -30,7 +30,7 @@ CRITICAL ANTI-FABRICATION RULE:
 /**
  * Execute Gemini model call with model fallback cascade
  */
-async function callGemini(prompt, systemInstruction = SYSTEM_PROMPT) {
+async function callGemini(prompt, systemInstruction = SYSTEM_PROMPT, { temperature = 0.3 } = {}) {
   if (!genAI) {
     throw new Error('GEMINI_API_KEY not configured on server');
   }
@@ -44,8 +44,8 @@ async function callGemini(prompt, systemInstruction = SYSTEM_PROMPT) {
         model: modelName,
         systemInstruction,
         generationConfig: {
-          temperature: 0.3, // Lower temperature to avoid hallucinations
-          topP: 0.85,
+          temperature,
+          topP: 0.9,
           maxOutputTokens: 1024,
         },
       });
@@ -90,14 +90,41 @@ export async function improveSummary({ text = '', role = '', tone = 'professiona
   const currentSummary = text || existingCV?.personalInfo?.summary || existingCV?.summary || '';
   const currentRole = role || existingCV?.personalInfo?.jobTitle || 'Professional';
 
-  try {
-    const prompt = `Task: Generate 3 high-impact professional summary variations for a "${currentRole}" based ONLY on the following profile details.
-Original Summary: "${currentSummary || 'None provided'}"
-Tone Requested: ${tone}
+  const eduList = Array.isArray(existingCV?.education)
+    ? existingCV.education
+        .filter((e) => e?.degree || e?.institution)
+        .map((e) => [e.degree, e.fieldOfStudy, e.institution, e.grade].filter(Boolean).join(' — '))
+    : [];
+  const expList = Array.isArray(existingCV?.experience)
+    ? existingCV.experience
+        .filter((x) => x?.jobTitle || x?.company)
+        .map((x) => [x.jobTitle, x.company ? `at ${x.company}` : '', x.description].filter(Boolean).join(' '))
+    : [];
+  const skillsList = Array.isArray(existingCV?.skills)
+    ? existingCV.skills.map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean)
+    : [];
+  const location = existingCV?.personalInfo?.location || '';
+  const profileType = existingCV?.profileType || '';
 
-Anti-Fabrication Rules:
-- DO NOT invent degrees, employers, or specific fake numbers.
-- If no background is provided, focus on core domain competencies standard for "${currentRole}".
+  try {
+    const prompt = `Task: Generate 3 distinct, natural, high-impact professional summary / bio variations for a "${currentRole}" tailored specifically to this candidate's real background.
+
+Candidate Context:
+- Target Role / Title: "${currentRole}"
+- Career Stage / Profile: "${profileType || 'Not specified'}"
+- Location: "${location || 'Not specified'}"
+- Education: ${eduList.length > 0 ? eduList.join(' | ') : 'None provided'}
+- Work Experience: ${expList.length > 0 ? expList.join(' | ') : 'None provided'}
+- Key Skills: ${skillsList.length > 0 ? skillsList.slice(0, 12).join(', ') : 'None provided'}
+- Existing Draft / Notes: "${currentSummary || 'None provided'}"
+- Tone Requested: ${tone}
+- Variation Seed: ${Date.now()}
+
+Rules:
+- Ground every summary in the candidate's actual education, experience, and skills provided above. If they have no experience, emphasize their degree, skills, and readiness to contribute.
+- DO NOT invent degrees, employers, years of experience, or numeric stats not present above.
+- Avoid generic clichés like "Dedicated and analytical..." or "Results-driven professional with a proven track record..." — write fresh, authentic, varied phrasing each time.
+- Keep each variation 2-3 concise sentences (35-65 words).
 - Return JSON strictly in this format:
 {
   "options": [
@@ -107,7 +134,7 @@ Anti-Fabrication Rules:
   ]
 }`;
 
-    const raw = await callGemini(prompt);
+    const raw = await callGemini(prompt, SYSTEM_PROMPT, { temperature: 0.72 });
     const parsed = parseJSONResponse(raw, null);
     if (parsed && Array.isArray(parsed.options) && parsed.options.length > 0) {
       return { success: true, options: parsed.options, original: currentSummary };
@@ -116,9 +143,19 @@ Anti-Fabrication Rules:
     console.warn('[improveSummary] AI generation failed, using intelligent rule-based fallback:', err.message);
   }
 
-  // Fallback Heuristics
+  // Context-aware Fallback Heuristics (varies phrasing and uses real user education/experience/skills)
   const base = currentSummary.trim();
   const cleanRole = currentRole.trim();
+  const topEdu = eduList[0] || '';
+  const topExp = expList[0] || '';
+  const topSkills = skillsList.slice(0, 4).join(', ');
+
+  const eduClause = topEdu ? ` with academic training in ${topEdu}` : '';
+  const expClause = topExp ? ` bringing hands-on experience as ${topExp}` : '';
+  const skillClause = topSkills ? ` Proficient in ${topSkills}.` : '';
+
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
   return {
     success: true,
     original: currentSummary,
@@ -126,20 +163,29 @@ Anti-Fabrication Rules:
       {
         title: 'Executive & Impact-Focused',
         text: base
-          ? `Accomplished ${cleanRole} with a proven track record of ${base.charAt(0).toLowerCase() + base.slice(1)}. Adept at cross-functional leadership, operational excellence, and delivering measurable business outcomes.`
-          : `Results-driven ${cleanRole} with proven expertise in end-to-end project execution, team collaboration, and process optimization. Committed to driving scalable organizational impact and delivering high-quality deliverables.`,
+          ? `${cleanRole}${eduClause} — ${base.charAt(0).toLowerCase() + base.slice(1)}${skillClause}`
+          : pick([
+              `${cleanRole}${eduClause}${expClause}. Focused on executing high-priority initiatives, collaborating across teams, and delivering reliable, measurable outcomes.${skillClause}`,
+              `Accomplished ${cleanRole}${expClause}${eduClause}. Combines structured problem-solving with practical execution to elevate team productivity and service quality.${skillClause}`,
+            ]),
       },
       {
         title: 'ATS & Keyword-Optimized',
         text: base
-          ? `Performance-driven ${cleanRole} offering strong competencies in workflow design and problem-solving. ${base}`
-          : `Detail-oriented ${cleanRole} skilled in strategic planning, stakeholder communication, and performance optimization. Recognized for technical precision, agile problem-solving, and continuous workflow improvements.`,
+          ? `${cleanRole} offering strengths in ${topSkills || 'core domain execution'}. ${base}`
+          : pick([
+              `${cleanRole}${eduClause} skilled in ${topSkills || 'project coordination, stakeholder communication, and process improvement'}. Ready to contribute immediate value in a fast-paced environment.`,
+              `Competent ${cleanRole}${expClause}. Experienced in ${topSkills || 'workflow optimization, analytical reporting, and cross-functional delivery'}.`,
+            ]),
       },
       {
         title: 'Concise & Modern',
         text: base
-          ? `${cleanRole} dedicated to excellence: ${base.replace(/^I am a /i, '').replace(/^Dedicated /i, '')}`
-          : `Versatile ${cleanRole} with a strong foundation in contemporary industry practices. Focused on delivering reliable solutions, optimizing resources, and elevating team benchmarks.`,
+          ? `${cleanRole} committed to quality delivery: ${base.replace(/^I am a /i, '').replace(/^Dedicated /i, '')}`
+          : pick([
+              `${cleanRole}${eduClause} passionate about building practical solutions and maintaining high professional standards.${skillClause}`,
+              `Adaptable ${cleanRole}${expClause} focused on continuous improvement, clear communication, and dependable execution.${skillClause}`,
+            ]),
       },
     ],
   };

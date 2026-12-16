@@ -15,6 +15,8 @@ import {
   addSkill,
   removeSkill,
   setProfileType,
+  hideSection,
+  restoreSection,
 } from "../../store/cvSlice";
 import {
   TEMPLATES_REGISTRY,
@@ -38,6 +40,8 @@ import { RenderCVTemplate } from "../../templates";
 import { showToast } from "../../store/uiSlice";
 import templateService from "../../services/templateService";
 import exportService from "../../services/exportService";
+import aiService from "../../services/aiService";
+import WizardSectionCard from "./components/WizardSectionCard";
 import { runProtectedExport } from "../../utils/runProtectedExport";
 import { analyzeOnePageFit } from "../../utils/onePageFit";
 import { stripTransientCvMeta } from "@shared/utils/cvNormalize.js";
@@ -225,6 +229,8 @@ export const QuickCVWizard = () => {
   const [wizardCvIds, setWizardCvIds] = useState({});
   const [isGeneratingBio, setIsGeneratingBio] = useState(false);
   const [showBDDetails, setShowBDDetails] = useState(true);
+  const [removedSections, setRemovedSections] = useState({});
+  const bioHistoryRef = useRef([]);
   const [fullscreenPreview, setFullscreenPreview] = useState(null);
   const [newSkillInput, setNewSkillInput] = useState("");
   const [paymentModalState, setPaymentModalState] = useState({
@@ -269,7 +275,44 @@ export const QuickCVWizard = () => {
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
+    const WIZARD_SECTIONS = [
+    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
+    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
+    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
+    { id: "experience", label: "Employment History", cvSectionId: "experience" },
+    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
+    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
+  ];
+
+  const handleRemoveSection = (sectionId) => {
+    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(hideSection(meta.cvSectionId));
+    }
+    dispatch(
+      showToast({
+        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
+        type: "info",
+      })
+    );
+  };
+
+  const handleRestoreSection = (sectionId) => {
+    setRemovedSections((prev) => {
+      const next = { ...prev };
+      delete next[sectionId];
+      return next;
+    });
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(restoreSection(meta.cvSectionId));
+    }
+  };
+
+  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
+
+  return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   const previewScaleFactor = Math.min(
@@ -277,53 +320,47 @@ export const QuickCVWizard = () => {
     Math.max(0.25, (windowWidth - 48) / 794),
   );
 
-  // Default sample strings that should NOT force user to backspace or delete from form inputs
-  const SAMPLE_DUMMY_STRINGS = new Set([
-    "Nafis Ahmed",
-    "Junior Software Engineer & CS Graduate",
-    "nafis.ahmed@example.com",
-    "Dhanmondi, Dhaka",
-    "linkedin.com/in/nafisahmed",
-    "Computer Science graduate (CGPA 3.78/4.00) with hands-on internship experience building responsive React and Node.js web applications. Eager to contribute clean, maintainable code to a collaborative engineering team.",
-    "B.Sc. in Computer Science & Engineering",
-    "North South University, Dhaka",
-    "CGPA 3.78 / 4.00",
-    "Tahmidur Rahman Dipto",
-    "Tahmidur Rahman",
-    "Daniel Carter",
-    "Senior Software Engineer / Project Coordinator",
-    "Senior Software Engineer",
-    "tahmid.rahman@email.com",
-    "daniel.carter@example.com",
-    "+880 1712-345678",
-    "+1 (555) 123-4567",
-    "Gulshan-2, Dhaka, Bangladesh",
-    "San Francisco, CA",
-    "linkedin.com/in/tahmidrahman",
-    "linkedin.com/in/danielcarter",
-    "https://linkedin.com/in/tahmidrahman",
-    "Md. Abdur Rahman",
-    "Begum Rokeya Sultana",
-    "19962692518000123",
-    "15/10/1996",
-    "Vill: Shantinagar, P.O: Shantinagar, Upazila: Mirpur, Dist: Kushtia, Bangladesh",
-    "House 42, Road 11, Block D, Banani, Dhaka-1213, Bangladesh",
-    "Detail-oriented IT Professional with strong problem-solving skills and a solid academic background in Computer Science & Engineering. Experienced in architecting RESTful APIs, cloud containerization, and modern CI/CD delivery pipelines.",
-    "Passionate Senior Software Engineer with 5+ years of experience in building scalable web applications. Skilled in modern technologies and delivering innovative solutions that make an impact.",
-    "University of Dhaka",
-    "University of California",
-    "Bachelor of Science in CSE",
-    "Bachelor of Science in Computer Science",
-    "Computer Science & Engineering",
-    "Computer Science",
-    "CGPA 3.85 out of 4.00",
-    "3.85 GPA",
-    "Graduated with Honors. Dean's Honor List.",
-    "TechCorp Bangladesh Ltd.",
-    "TechCorp Inc.",
-    "InnovateLabs Ltd.",
-    "InnovateLabs",
-  ]);
+  // Collect all sample strings from default templates so users never have to backspace pre-filled demo text
+  const SAMPLE_DUMMY_STRINGS = useMemo(() => {
+    const strings = new Set([
+      "Degree / Certificate",
+      "University / Board",
+      "Field / Major",
+      "CGPA 3.80",
+      "Job Title",
+      "Company Name",
+      "Key responsibilities and achievements...",
+      "Tahmidur Rahman",
+      "https://linkedin.com/in/tahmidrahman",
+      "Computer Science",
+    ]);
+
+    const collectFromCV = (cv) => {
+      if (!cv) return;
+      Object.values(cv.personalInfo || {}).forEach((v) => {
+        if (typeof v === "string" && v.trim()) strings.add(v.trim());
+      });
+      Object.values(cv.personalDetails || {}).forEach((v) => {
+        if (typeof v === "string" && v.trim()) strings.add(v.trim());
+      });
+      (cv.education || []).forEach((edu) => {
+        ["degree", "institution", "fieldOfStudy", "grade", "description", "location"].forEach((k) => {
+          if (typeof edu?.[k] === "string" && edu[k].trim()) strings.add(edu[k].trim());
+        });
+      });
+      (cv.experience || []).forEach((exp) => {
+        ["jobTitle", "company", "location", "description"].forEach((k) => {
+          if (typeof exp?.[k] === "string" && exp[k].trim()) strings.add(exp[k].trim());
+        });
+      });
+    };
+
+    collectFromCV(FRESHER_ONE_PAGE_CV);
+    collectFromCV(TAHMIDUR_RAHMAN_CV);
+    collectFromCV(DANIEL_CARTER_CV);
+    collectFromCV(FRESHER_SAMPLE);
+    return strings;
+  }, []);
 
   // Clean empty input value for user if it's currently holding a dummy template string
   const getInputValue = (val) => {
@@ -457,22 +494,91 @@ export const QuickCVWizard = () => {
     reader.readAsDataURL(file);
   };
 
-  // AI Bio Generation
+  // AI Bio Generation (real backend AI with user's actual education, experience, and skills)
   const handleGenerateBio = async (preset = null) => {
     setIsGeneratingBio(true);
     try {
-      // Use our fast, intelligent role-aware bio generator
-      setTimeout(() => {
-        const generated = generateSmartBio(
-          personalInfo.jobTitle,
-          education,
-          experience,
-          preset,
+      const cleanEdu = (education || []).filter(
+        (e) =>
+          (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
+          (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution))
+      );
+      const cleanExp = (experience || []).filter(
+        (x) =>
+          (x.jobTitle && !SAMPLE_DUMMY_STRINGS.has(x.jobTitle)) ||
+          (x.company && !SAMPLE_DUMMY_STRINGS.has(x.company))
+      );
+      const cleanRole =
+        preset?.role ||
+        (personalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(personalInfo.jobTitle)
+          ? personalInfo.jobTitle
+          : "") ||
+        cleanExp[0]?.jobTitle ||
+        "";
+      const cleanSummary =
+        personalInfo.summary && !SAMPLE_DUMMY_STRINGS.has(personalInfo.summary)
+          ? personalInfo.summary
+          : "";
+
+      const res = await aiService.improveSummary({
+        text: cleanSummary,
+        role: cleanRole,
+        tone: "professional",
+        cvData: {
+          profileType: activePersonaId,
+          personalInfo: {
+            jobTitle: cleanRole,
+            location:
+              personalInfo.location && !SAMPLE_DUMMY_STRINGS.has(personalInfo.location)
+                ? personalInfo.location
+                : "",
+            summary: cleanSummary,
+          },
+          education: cleanEdu,
+          experience: cleanExp,
+          skills,
+        },
+      });
+
+      const options = res?.data?.options || [];
+      if (options.length > 0) {
+        const unused = options.filter(
+          (o) => o?.text && !bioHistoryRef.current.includes(o.text)
         );
-        dispatch(updatePersonalInfo({ summary: generated }));
-        setIsGeneratingBio(false);
-      }, 350);
-    } catch (err) {
+        const pool = unused.length > 0 ? unused : options;
+        const picked = pool[Math.floor(Math.random() * pool.length)];
+        if (picked?.text) {
+          bioHistoryRef.current = [...bioHistoryRef.current.slice(-8), picked.text];
+          dispatch(updatePersonalInfo({ summary: picked.text }));
+          setIsGeneratingBio(false);
+          return;
+        }
+      }
+      throw new Error("No AI options returned");
+    } catch {
+      const cleanEdu = (education || []).filter(
+        (e) =>
+          (e.degree && !SAMPLE_DUMMY_STRINGS.has(e.degree)) ||
+          (e.institution && !SAMPLE_DUMMY_STRINGS.has(e.institution))
+      );
+      const cleanExp = (experience || []).filter(
+        (x) =>
+          (x.jobTitle && !SAMPLE_DUMMY_STRINGS.has(x.jobTitle)) ||
+          (x.company && !SAMPLE_DUMMY_STRINGS.has(x.company))
+      );
+      const cleanRole =
+        personalInfo.jobTitle && !SAMPLE_DUMMY_STRINGS.has(personalInfo.jobTitle)
+          ? personalInfo.jobTitle
+          : "";
+      const generated = generateSmartBio(
+        cleanRole,
+        cleanEdu,
+        cleanExp,
+        preset,
+        skills
+      );
+      dispatch(updatePersonalInfo({ summary: generated }));
+    } finally {
       setIsGeneratingBio(false);
     }
   };
@@ -599,6 +705,43 @@ export const QuickCVWizard = () => {
     setNewSkillInput("");
   };
 
+  const WIZARD_SECTIONS = [
+    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
+    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
+    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
+    { id: "experience", label: "Employment History", cvSectionId: "experience" },
+    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
+    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
+  ];
+
+  const handleRemoveSection = (sectionId) => {
+    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(hideSection(meta.cvSectionId));
+    }
+    dispatch(
+      showToast({
+        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
+        type: "info",
+      })
+    );
+  };
+
+  const handleRestoreSection = (sectionId) => {
+    setRemovedSections((prev) => {
+      const next = { ...prev };
+      delete next[sectionId];
+      return next;
+    });
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(restoreSection(meta.cvSectionId));
+    }
+  };
+
+  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
+
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
       {/* 1. Header: Sleek ResumeCraft Desktop Aesthetic */}
@@ -706,7 +849,44 @@ export const QuickCVWizard = () => {
               {PERSONA_PRESETS.map((p) => {
                 const IconComponent = personaIconsMap[p.iconName] || GraduationCap;
                 const isSelected = activePersonaId === p.id;
-                return (
+                const WIZARD_SECTIONS = [
+    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
+    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
+    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
+    { id: "experience", label: "Employment History", cvSectionId: "experience" },
+    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
+    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
+  ];
+
+  const handleRemoveSection = (sectionId) => {
+    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(hideSection(meta.cvSectionId));
+    }
+    dispatch(
+      showToast({
+        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
+        type: "info",
+      })
+    );
+  };
+
+  const handleRestoreSection = (sectionId) => {
+    setRemovedSections((prev) => {
+      const next = { ...prev };
+      delete next[sectionId];
+      return next;
+    });
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(restoreSection(meta.cvSectionId));
+    }
+  };
+
+  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
+
+  return (
                   <button
                     key={p.id}
                     type="button"
@@ -768,15 +948,40 @@ export const QuickCVWizard = () => {
             </div>
           </div>
 
+          {/* Removed Sections Restore Bar */}
+          {removedSectionKeys.length > 0 && (
+            <div className="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-amber-900 dark:text-amber-200">
+                Removed sections ({removedSectionKeys.length}):
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {removedSectionKeys.map((secId) => {
+                  const meta = WIZARD_SECTIONS.find((s) => s.id === secId);
+                  return (
+                    <button
+                      key={secId}
+                      type="button"
+                      onClick={() => handleRestoreSection(secId)}
+                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>Restore {meta?.label || secId}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Section A: Photo & Key Personal Details */}
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 pb-2 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center text-xs">
-                  2
-                </span>
-                Personal Information & Portrait Photo
-              </h2>
+          {!removedSections.personalInfo && (
+          <WizardSectionCard
+            id="personalInfo"
+            stepNumber={2}
+            title="Personal Information & Portrait Photo"
+            onRemove={handleRemoveSection}
+            className="pt-0 border-t-0"
+            headerActions={
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -801,7 +1006,8 @@ export const QuickCVWizard = () => {
                   Clear Form
                 </button>
               </div>
-            </div>
+            }
+          >
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Portrait Photo Uploader */}
@@ -965,24 +1171,22 @@ export const QuickCVWizard = () => {
                 </div>
               </div>
             </div>
-          </div>
+          </WizardSectionCard>
+          )}
 
           {/* Section B: Bio & Career Objective with AI Generation */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs">
-                  2
-                </span>
-                Career Objective / Professional Summary
-              </h2>
-
-              {/* Glowing AI Bio Button */}
+          {!removedSections.summary && (
+          <WizardSectionCard
+            id="summary"
+            stepNumber={2}
+            title="Career Objective / Professional Summary"
+            onRemove={handleRemoveSection}
+            headerActions={
               <button
                 type="button"
                 onClick={() => handleGenerateBio()}
                 disabled={isGeneratingBio}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 hover:opacity-95 active:scale-95 transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-600 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 hover:opacity-95 active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
               >
                 <Sparkles
                   className={`w-3.5 h-3.5 ${isGeneratingBio ? "animate-spin" : ""}`}
@@ -993,7 +1197,8 @@ export const QuickCVWizard = () => {
                     : "✨ Generate Bio with AI"}
                 </span>
               </button>
-            </div>
+            }
+          >
 
             {/* Quick 1-click Preset Selector */}
             <div className="flex flex-wrap items-center gap-2 mb-2">
@@ -1021,38 +1226,38 @@ export const QuickCVWizard = () => {
               placeholder="Click 'Generate Bio with AI' or type your career objective here..."
               className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all leading-relaxed"
             />
-          </div>
+          </WizardSectionCard>
+          )}
 
           {/* Section C: Education (BD Table / Academic Format) */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs">
-                  3
-                </span>
-                Academic Qualifications (SSC, HSC, Degree)
-              </h2>
-
+          {!removedSections.education && (
+          <WizardSectionCard
+            id="education"
+            stepNumber={3}
+            title="Academic Qualifications (SSC, HSC, Degree)"
+            onRemove={handleRemoveSection}
+            headerActions={
               <button
                 type="button"
                 onClick={() =>
                   dispatch(
                     addEducation({
                       id: `edu-${Date.now()}`,
-                      degree: "Degree / Certificate",
-                      institution: "University / Board",
-                      fieldOfStudy: "Field / Major",
+                      degree: "",
+                      institution: "",
+                      fieldOfStudy: "",
                       startDate: "",
-                      endDate: "2024",
-                      grade: "CGPA 3.80",
+                      endDate: "",
+                      grade: "",
                     }),
                   )
                 }
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Degree / Exam
               </button>
-            </div>
+            }
+          >
 
             <div className="space-y-3">
               {education.map((edu, idx) => (
@@ -1137,39 +1342,39 @@ export const QuickCVWizard = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </WizardSectionCard>
+          )}
 
           {/* Section D: Work Experience */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs">
-                  4
-                </span>
-                Employment History
-              </h2>
-
+          {!removedSections.experience && (
+          <WizardSectionCard
+            id="experience"
+            stepNumber={4}
+            title="Employment History"
+            onRemove={handleRemoveSection}
+            headerActions={
               <button
                 type="button"
                 onClick={() =>
                   dispatch(
                     addExperience({
                       id: `exp-${Date.now()}`,
-                      jobTitle: "Job Title",
-                      company: "Company Name",
-                      location: "Dhaka",
-                      startDate: "2022",
-                      endDate: "Present",
-                      current: true,
-                      description: "Key responsibilities and achievements...",
+                      jobTitle: "",
+                      company: "",
+                      location: "",
+                      startDate: "",
+                      endDate: "",
+                      current: false,
+                      description: "",
                     }),
                   )
                 }
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Experience
               </button>
-            </div>
+            }
+          >
 
             <div className="space-y-3">
               {experience.map((exp, idx) => (
@@ -1213,15 +1418,28 @@ export const QuickCVWizard = () => {
                     <div className="sm:col-span-3">
                       <input
                         type="text"
-                        value={`${exp.startDate || ""} – ${exp.current ? "Present" : exp.endDate || ""}`}
+                        value={
+                          getInputValue(exp.jobTitle) ||
+                          getInputValue(exp.company) ||
+                          (exp.startDate && !SAMPLE_DUMMY_STRINGS.has(exp.startDate)) ||
+                          (exp.endDate && !SAMPLE_DUMMY_STRINGS.has(exp.endDate))
+                            ? exp.startDate || exp.endDate || exp.current
+                              ? `${exp.startDate || ""}${exp.startDate || exp.endDate || exp.current ? " – " : ""}${exp.current ? "Present" : exp.endDate || ""}`
+                              : ""
+                            : ""
+                        }
                         onChange={(e) => {
-                          const parts = e.target.value.split("–");
+                          const raw = e.target.value;
+                          const parts = raw.split(/[–-]/);
+                          const start = parts[0]?.trim() || "";
+                          const end = parts[1]?.trim() || "";
                           dispatch(
                             updateExperience({
                               index: idx,
                               data: {
-                                startDate: parts[0]?.trim(),
-                                endDate: parts[1]?.trim(),
+                                startDate: start,
+                                endDate: end,
+                                current: end.toLowerCase() === "present",
                               },
                             }),
                           );
@@ -1245,7 +1463,7 @@ export const QuickCVWizard = () => {
                   <div className="flex items-center gap-2">
                     <input
                       type="text"
-                      value={exp.description || ""}
+                      value={getInputValue(exp.description)}
                       onChange={(e) =>
                         dispatch(
                           updateExperience({
@@ -1280,16 +1498,17 @@ export const QuickCVWizard = () => {
                 </div>
               ))}
             </div>
-          </div>
+          </WizardSectionCard>
+          )}
 
           {/* Section E: Skills & Competencies */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
-              <span className="w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-xs">
-                5
-              </span>
-              Key Skills & Competencies
-            </h2>
+          {!removedSections.skills && (
+          <WizardSectionCard
+            id="skills"
+            stepNumber={5}
+            title="Key Skills & Competencies"
+            onRemove={handleRemoveSection}
+          >
 
             {/* Quick 1-click toggle chips */}
             <div className="flex flex-wrap gap-2 mb-3">
@@ -1297,7 +1516,44 @@ export const QuickCVWizard = () => {
                 const isSelected = skills.some(
                   (s) => s.name.toLowerCase() === qs.toLowerCase(),
                 );
-                return (
+                const WIZARD_SECTIONS = [
+    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
+    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
+    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
+    { id: "experience", label: "Employment History", cvSectionId: "experience" },
+    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
+    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
+  ];
+
+  const handleRemoveSection = (sectionId) => {
+    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(hideSection(meta.cvSectionId));
+    }
+    dispatch(
+      showToast({
+        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
+        type: "info",
+      })
+    );
+  };
+
+  const handleRestoreSection = (sectionId) => {
+    setRemovedSections((prev) => {
+      const next = { ...prev };
+      delete next[sectionId];
+      return next;
+    });
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(restoreSection(meta.cvSectionId));
+    }
+  };
+
+  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
+
+  return (
                   <button
                     key={qs}
                     type="button"
@@ -1334,36 +1590,21 @@ export const QuickCVWizard = () => {
                 Add Skill
               </button>
             </form>
-          </div>
+          </WizardSectionCard>
+          )}
 
           {/* Section F: Optional BD Recruiter Details Accordion */}
-          <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => setShowBDDetails(!showBDDetails)}
-              className="w-full flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800 text-left transition-colors"
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-base">🇧🇩</span>
-                <div>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white block">
-                    Bangladeshi Recruiter Details (BDJobs / Bank Standard)
-                  </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
-                    Father/Mother's name, DOB, NID, Blood Group, Permanent
-                    Address & References
-                  </span>
-                </div>
-              </div>
-              {showBDDetails ? (
-                <ChevronUp className="w-4 h-4 text-emerald-600" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-emerald-600" />
-              )}
-            </button>
-
-            {showBDDetails && (
-              <div className="mt-4 p-4 rounded-xl bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 animate-fade-in">
+          {!removedSections.bdDetails && (
+          <WizardSectionCard
+            id="bdDetails"
+            badge="🇧🇩"
+            title="Bangladeshi Recruiter Details (BDJobs / Bank Standard)"
+            subtitle="Father/Mother's name, DOB, NID, Blood Group, Permanent Address & References"
+            onRemove={handleRemoveSection}
+            isMinimized={!showBDDetails}
+            onToggleMinimize={() => setShowBDDetails((prev) => !prev)}
+          >
+            <div className="p-4 rounded-xl bg-slate-50/50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 animate-fade-in">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Father's Name
@@ -1433,7 +1674,7 @@ export const QuickCVWizard = () => {
                     Blood Group
                   </label>
                   <select
-                    value={personalDetails.bloodGroup || "B+"}
+                    value={personalDetails.bloodGroup || ""}
                     onChange={(e) =>
                       dispatch(
                         updatePersonalDetails({ bloodGroup: e.target.value }),
@@ -1441,6 +1682,7 @@ export const QuickCVWizard = () => {
                     }
                     className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
                   >
+                    <option value="">Select Blood Group</option>
                     {["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"].map(
                       (bg) => (
                         <option key={bg} value={bg}>
@@ -1457,7 +1699,7 @@ export const QuickCVWizard = () => {
                   </label>
                   <input
                     type="text"
-                    value={personalDetails.religion || "Islam"}
+                    value={getInputValue(personalDetails.religion)}
                     onChange={(e) =>
                       dispatch(
                         updatePersonalDetails({ religion: e.target.value }),
@@ -1487,8 +1729,8 @@ export const QuickCVWizard = () => {
                   />
                 </div>
               </div>
-            )}
-          </div>
+          </WizardSectionCard>
+          )}
 
           {/* Bottom Call-to-Action Bar: Generate CV & Preview / Open Editor */}
           <div className="pt-6 sm:pt-8 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -1658,7 +1900,44 @@ export const QuickCVWizard = () => {
               const isSelected = activeCategory === category;
               const isOnePageCat = category === "One-Page CVs";
               const isMultiPageCat = category === "Multiple-Page CVs";
-              return (
+              const WIZARD_SECTIONS = [
+    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
+    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
+    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
+    { id: "experience", label: "Employment History", cvSectionId: "experience" },
+    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
+    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
+  ];
+
+  const handleRemoveSection = (sectionId) => {
+    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(hideSection(meta.cvSectionId));
+    }
+    dispatch(
+      showToast({
+        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
+        type: "info",
+      })
+    );
+  };
+
+  const handleRestoreSection = (sectionId) => {
+    setRemovedSections((prev) => {
+      const next = { ...prev };
+      delete next[sectionId];
+      return next;
+    });
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(restoreSection(meta.cvSectionId));
+    }
+  };
+
+  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
+
+  return (
                 <button
                   key={category}
                   type="button"
@@ -1688,7 +1967,44 @@ export const QuickCVWizard = () => {
             const isDownloadingThis = downloadingTemplateId === template.id;
             const templateCVData = getTemplateCVData(template, { forPreviewOnly: true });
 
-            return (
+            const WIZARD_SECTIONS = [
+    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
+    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
+    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
+    { id: "experience", label: "Employment History", cvSectionId: "experience" },
+    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
+    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
+  ];
+
+  const handleRemoveSection = (sectionId) => {
+    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(hideSection(meta.cvSectionId));
+    }
+    dispatch(
+      showToast({
+        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
+        type: "info",
+      })
+    );
+  };
+
+  const handleRestoreSection = (sectionId) => {
+    setRemovedSections((prev) => {
+      const next = { ...prev };
+      delete next[sectionId];
+      return next;
+    });
+    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
+    if (meta?.cvSectionId) {
+      dispatch(restoreSection(meta.cvSectionId));
+    }
+  };
+
+  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
+
+  return (
               <div
                 key={template.id}
                 className="group bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all flex flex-col"
