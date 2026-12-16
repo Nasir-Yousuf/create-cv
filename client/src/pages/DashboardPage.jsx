@@ -69,6 +69,7 @@ export const DashboardPage = () => {
     title: '',
     permanent: false,
   });
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [historyModal, setHistoryModal] = useState({
     isOpen: false,
@@ -253,6 +254,8 @@ export const DashboardPage = () => {
 
   const confirmDelete = async () => {
     const { cvId, permanent } = deleteModal;
+    if (!cvId || isDeleting) return;
+    setIsDeleting(true);
     try {
       await cvService.deleteCV(cvId, { permanent });
       dispatch(
@@ -265,6 +268,8 @@ export const DashboardPage = () => {
       await fetchDashboardData();
     } catch (err) {
       dispatch(showToast({ message: err.message || 'Delete failed.', type: 'error' }));
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -845,12 +850,22 @@ export const DashboardPage = () => {
           <div className="flex items-center justify-end gap-2">
             <Button
               variant="secondary"
+              disabled={isDeleting}
               onClick={() => setDeleteModal({ isOpen: false, cvId: null, title: '', permanent: false })}
             >
               Cancel
             </Button>
-            <Button variant="danger" onClick={confirmDelete}>
-              {deleteModal.permanent ? 'Delete Forever' : 'Move to Trash'}
+            <Button
+              variant="danger"
+              isLoading={isDeleting}
+              disabled={isDeleting}
+              onClick={confirmDelete}
+            >
+              {isDeleting
+                ? 'Deleting...'
+                : deleteModal.permanent
+                  ? 'Delete Forever'
+                  : 'Move to Trash'}
             </Button>
           </div>
         </div>

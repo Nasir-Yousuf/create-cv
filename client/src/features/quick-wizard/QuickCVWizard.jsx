@@ -275,53 +275,60 @@ export const QuickCVWizard = () => {
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener("resize", handleResize);
-    const WIZARD_SECTIONS = [
-    { id: "personalInfo", label: "Personal Info & Photo", cvSectionId: null },
-    { id: "summary", label: "Career Objective / Bio", cvSectionId: "summary" },
-    { id: "education", label: "Academic Qualifications", cvSectionId: "education" },
-    { id: "experience", label: "Employment History", cvSectionId: "experience" },
-    { id: "skills", label: "Key Skills", cvSectionId: "skills" },
-    { id: "bdDetails", label: "BD Recruiter Details", cvSectionId: "personalDetails" },
-  ];
-
-  const handleRemoveSection = (sectionId) => {
-    setRemovedSections((prev) => ({ ...prev, [sectionId]: true }));
-    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
-    if (meta?.cvSectionId) {
-      dispatch(hideSection(meta.cvSectionId));
-    }
-    dispatch(
-      showToast({
-        message: `${meta?.label || "Section"} removed. You can restore it anytime above.`,
-        type: "info",
-      })
-    );
-  };
-
-  const handleRestoreSection = (sectionId) => {
-    setRemovedSections((prev) => {
-      const next = { ...prev };
-      delete next[sectionId];
-      return next;
-    });
-    const meta = WIZARD_SECTIONS.find((s) => s.id === sectionId);
-    if (meta?.cvSectionId) {
-      dispatch(restoreSection(meta.cvSectionId));
-    }
-  };
-
-  const removedSectionKeys = Object.keys(removedSections).filter((k) => removedSections[k]);
-
-  return () => window.removeEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
+
+  const getEducationPlaceholders = (degree = "") => {
+    const d = (degree || "").toLowerCase();
+    if (d.includes("ssc") || d.includes("secondary") || d.includes("dakhil") || d.includes("o-level") || d.includes("o level")) {
+      return {
+        degree: "Exam / Degree (e.g. SSC / Dakhil / O-Level)",
+        institution: "School / Board (e.g. Dhaka Collegiate School)",
+        fieldOfStudy: "Group (e.g. Science / Business Studies / Humanities)",
+        grade: "Result (e.g. GPA 5.00)",
+      };
+    }
+    if (d.includes("hsc") || d.includes("higher secondary") || d.includes("alim") || d.includes("a-level") || d.includes("a level")) {
+      return {
+        degree: "Exam / Degree (e.g. HSC / Alim / A-Level)",
+        institution: "College / Board (e.g. Notre Dame College)",
+        fieldOfStudy: "Group (e.g. Science / Business Studies / Humanities)",
+        grade: "Result (e.g. GPA 5.00)",
+      };
+    }
+    return {
+      degree: "Exam / Degree (e.g. B.Sc. / B.A. / BBA / HSC)",
+      institution: "University / College / School",
+      fieldOfStudy: "Major / Group (e.g. CSE / English / Science)",
+      grade: "Result (e.g. CGPA 3.80 / GPA 5.00)",
+    };
+  };
 
   const previewScaleFactor = Math.min(
     0.85,
     Math.max(0.25, (windowWidth - 48) / 794),
   );
 
-  // Collect all sample strings from default templates so users never have to backspace pre-filled demo text
+  // Collect sample strings from default templates so users never have to backspace pre-filled demo text,
+  // while excluding common real-world words (e.g. "Science", "Dhaka") so user typing is never erased.
   const SAMPLE_DUMMY_STRINGS = useMemo(() => {
+    const COMMON_REAL_WORDS = new Set([
+      "Science",
+      "Business Studies",
+      "Humanities",
+      "Arts",
+      "Commerce",
+      "Computer Science",
+      "Dhaka",
+      "Bangladesh",
+      "Bangladeshi",
+      "Male",
+      "Female",
+      "Single",
+      "Married",
+      "Islam",
+    ]);
+
     const strings = new Set([
       "Degree / Certificate",
       "University / Board",
@@ -332,25 +339,27 @@ export const QuickCVWizard = () => {
       "Key responsibilities and achievements...",
       "Tahmidur Rahman",
       "https://linkedin.com/in/tahmidrahman",
-      "Computer Science",
     ]);
+
+    const addIfDemo = (val) => {
+      if (typeof val !== "string") return;
+      const trimmed = val.trim();
+      if (!trimmed || COMMON_REAL_WORDS.has(trimmed)) return;
+      strings.add(trimmed);
+    };
 
     const collectFromCV = (cv) => {
       if (!cv) return;
-      Object.values(cv.personalInfo || {}).forEach((v) => {
-        if (typeof v === "string" && v.trim()) strings.add(v.trim());
-      });
-      Object.values(cv.personalDetails || {}).forEach((v) => {
-        if (typeof v === "string" && v.trim()) strings.add(v.trim());
-      });
+      Object.values(cv.personalInfo || {}).forEach(addIfDemo);
+      Object.values(cv.personalDetails || {}).forEach(addIfDemo);
       (cv.education || []).forEach((edu) => {
         ["degree", "institution", "fieldOfStudy", "grade", "description", "location"].forEach((k) => {
-          if (typeof edu?.[k] === "string" && edu[k].trim()) strings.add(edu[k].trim());
+          addIfDemo(edu?.[k]);
         });
       });
       (cv.experience || []).forEach((exp) => {
         ["jobTitle", "company", "location", "description"].forEach((k) => {
-          if (typeof exp?.[k] === "string" && exp[k].trim()) strings.add(exp[k].trim());
+          addIfDemo(exp?.[k]);
         });
       });
     };
@@ -1260,7 +1269,9 @@ export const QuickCVWizard = () => {
           >
 
             <div className="space-y-3">
-              {education.map((edu, idx) => (
+              {education.map((edu, idx) => {
+                const eduPlaceholders = getEducationPlaceholders(getInputValue(edu.degree));
+                return (
                 <div
                   key={edu.id || idx}
                   className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-xl bg-slate-50/80 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 items-center"
@@ -1277,7 +1288,7 @@ export const QuickCVWizard = () => {
                           }),
                         )
                       }
-                      placeholder="Exam / Degree (e.g. B.Sc. / HSC)"
+                      placeholder={eduPlaceholders.degree}
                       className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1293,7 +1304,7 @@ export const QuickCVWizard = () => {
                           }),
                         )
                       }
-                      placeholder="Institution / Board (e.g. Dhaka University)"
+                      placeholder={eduPlaceholders.institution}
                       className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1309,7 +1320,7 @@ export const QuickCVWizard = () => {
                           }),
                         )
                       }
-                      placeholder="Major (e.g. Science / CSE)"
+                      placeholder={eduPlaceholders.fieldOfStudy}
                       className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                     />
                   </div>
@@ -1325,7 +1336,7 @@ export const QuickCVWizard = () => {
                           }),
                         )
                       }
-                      placeholder="Result (e.g. CGPA 3.82)"
+                      placeholder={eduPlaceholders.grade}
                       className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
                     />
                   </div>
@@ -1340,7 +1351,8 @@ export const QuickCVWizard = () => {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </WizardSectionCard>
           )}
